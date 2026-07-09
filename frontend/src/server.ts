@@ -1,4 +1,8 @@
+import "./lib/load-backend-env.server";
+import { loadBackendEnv } from "./lib/load-backend-env.server";
 import "./lib/error-capture";
+
+loadBackendEnv();
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -14,16 +14,10 @@ import { format, parse, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { newId, upsertGoal, useGoals, useProfile } from "@/lib/everest/storage";
-import { analyzeSmartGoal } from "@/lib/everest/smart";
+import { newId, useGoals, useProfile } from "@/lib/everest/storage";
+import { saveGoalWithAudit } from "@/lib/everest/smart-ai";
+import { createDefaultTasks, MIN_GOAL_TASKS, TASK_LABELS, validateGoalTasks } from "@/lib/everest/tasks";
 import type { Goal, GoalKind, GoalTask, TaskStatus } from "@/lib/everest/types";
-
-const TASK_LABELS: Record<TaskStatus, string> = {
-  nao_iniciado: "Não iniciado",
-  em_andamento: "Em andamento",
-  cancelado: "Cancelado",
-  concluido: "Concluído",
-};
 
 const TASK_TONE: Record<TaskStatus, string> = {
   nao_iniciado: "bg-slate-100 text-slate-700 border-slate-300",
@@ -34,29 +28,61 @@ const TASK_TONE: Record<TaskStatus, string> = {
 
 const ACCENT = "#c35328"; // warm orange, matches --gradient-warm start
 
-export function NewGoalDialog({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<"kind" | "form">("kind");
-  const [kind, setKind] = useState<GoalKind>("numerica");
+export function NewGoalDialog({
+  children,
+  existing,
+  open: controlledOpen,
+  onOpenChange,
+}: {
+  children?: ReactNode;
+  existing?: Goal;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
+  const isEdit = Boolean(existing);
 
-  const reset = () => { setStep("kind"); setKind("numerica"); };
+  const [step, setStep] = useState<"kind" | "form">(isEdit ? "form" : "kind");
+  const [kind, setKind] = useState<GoalKind>(existing?.goalKind ?? "numerica");
+
+  useEffect(() => {
+    if (existing) {
+      setStep("form");
+      setKind(existing.goalKind ?? "numerica");
+    }
+  }, [existing]);
+
+  const reset = () => {
+    if (!isEdit) {
+      setStep("kind");
+      setKind("numerica");
+    }
+  };
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}
+      onOpenChange={(v) => {
+        setOpen(v);
+        if (!v) reset();
+      }}
     >
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {!isEdit && children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent className="max-h-[94vh] gap-0 overflow-hidden p-0 sm:max-w-4xl">
-        {step === "kind" ? (
+        {step === "kind" && !isEdit ? (
           <KindStep
             onPick={(k) => { setKind(k); setStep("form"); }}
           />
         ) : (
           <FormStep
+            key={existing?.id ?? `new-${kind}`}
             kind={kind}
-            onBack={() => setStep("kind")}
+            existing={existing}
+            onBack={isEdit ? () => setOpen(false) : () => setStep("kind")}
             onDone={() => { setOpen(false); reset(); }}
+            isEdit={isEdit}
           />
         )}
       </DialogContent>
@@ -126,15 +152,34 @@ function KindCard({ icon, title, desc, bullets, onClick, accent }: { icon: React
   );
 }
 
-function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void; onDone: () => void }) {
+function FormStep({
+  kind,
+  onBack,
+  onDone,
+  existing,
+  isEdit = false,
+}: {
+  kind: GoalKind;
+  onBack: () => void;
+  onDone: () => void;
+  existing?: Goal;
+  isEdit?: boolean;
+}) {
   const profile = useProfile();
   const goals = useGoals();
   const navigate = useNavigate();
 
   const globalGoals = goals.filter((g) => g.type === "organizacional");
 
-  const [g, setG] = useState<Goal>(() => ({
-    id: newId("goal"),
+  const [g, setG] = useState<Goal>(() =>
+    existing
+      ? {
+          ...existing,
+          tasks: existing.tasks?.length ? existing.tasks : createDefaultTasks(),
+          assignees: existing.assignees?.length ? existing.assignees : profile?.email ? [profile.email] : [],
+        }
+      : {
+    id: "",
     name: "",
     description: "",
     ownerEmail: profile?.email || "",
@@ -159,9 +204,9 @@ function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     goalKind: kind,
-    tasks: kind === "projeto" ? [] : undefined,
+    tasks: createDefaultTasks(),
     assignees: profile?.email ? [profile.email] : [],
-  }));
+  });
 
   const [assigneeInput, setAssigneeInput] = useState("");
   const [currentStep, setCurrentStep] = useState(0);
@@ -188,13 +233,17 @@ function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void
     setG((s) => ({ ...s, tasks: (s.tasks || []).map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
   };
   const removeTask = (id: string) => {
+    if ((g.tasks || []).length <= MIN_GOAL_TASKS) {
+      toast.error(`A meta deve ter no mínimo ${MIN_GOAL_TASKS} tasks`);
+      return;
+    }
     setG((s) => ({ ...s, tasks: (s.tasks || []).filter((t) => t.id !== id) }));
   };
 
   const steps = useMemo(() => {
     const base = [
       { key: "vinculo", label: "Vínculo", icon: Target },
-      { key: "info", label: kind === "projeto" ? "Meta & Tasks" : "Informações", icon: Info },
+      { key: "info", label: "Meta & Tasks", icon: Info },
       { key: "atribuicao", label: "Atribuição", icon: Users },
     ];
     if (kind === "numerica") base.push({ key: "kpi", label: "Indicador", icon: Hash });
@@ -208,7 +257,8 @@ function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void
     if (key === "info") {
       if (!g.name.trim()) return "Dê um nome à meta";
       if (!g.deadline) return "Defina um prazo final";
-      if (kind === "projeto" && (!g.tasks || g.tasks.length === 0)) return "Adicione ao menos 1 task";
+      const taskErr = validateGoalTasks(g.tasks);
+      if (taskErr) return taskErr;
     }
     if (key === "atribuicao" && !g.manager.trim()) return "Informe o gestor responsável";
     if (key === "kpi" && (!g.kpi.trim() || !g.targetValue)) return "Informe KPI e valor alvo";
@@ -222,22 +272,27 @@ function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void
   };
   const goPrev = () => setCurrentStep((s) => Math.max(0, s - 1));
 
-  const persist = (status: Goal["status"]) => {
+  const persist = async (status: Goal["status"]) => {
     for (let i = 0; i < steps.length; i++) {
       const err = validateStep(i);
       if (err) { setCurrentStep(i); toast.error(err); return; }
     }
 
-    const final: Goal = {
+    const draft: Goal = {
       ...g,
       status,
       updatedAt: new Date().toISOString(),
-      smart: analyzeSmartGoal(g),
     };
-    upsertGoal(final);
-    toast.success(status === "enviada" ? "Meta enviada para aprovação" : "Rascunho salvo");
+    const saved = await saveGoalWithAudit(draft);
+    if (isEdit) {
+      toast.success("Meta atualizada e reanalisada pela IA");
+    } else {
+      toast.success(status === "enviada" ? "Meta enviada para aprovação" : "Rascunho salvo");
+    }
     onDone();
-    navigate({ to: "/app/goals/$id", params: { id: final.id } });
+    if (!isEdit) {
+      navigate({ to: "/app/goals/$id", params: { id: saved.id } });
+    }
   };
 
   const kindAccent = "var(--gradient-warm)";
@@ -251,7 +306,7 @@ function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void
       {/* Header hero */}
       <div className="relative border-b border-slate-200 bg-white px-8 pb-5 pt-6">
         <button onClick={onBack} className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition hover:text-foreground">
-          <ArrowLeft className="h-3 w-3" /> Trocar tipo de meta
+          <ArrowLeft className="h-3 w-3" /> {isEdit ? "Fechar" : "Trocar tipo de meta"}
         </button>
         <div className="flex items-center gap-4">
           <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-md" style={{ background: kindAccent }}>
@@ -261,7 +316,9 @@ function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void
             <div className="inline-flex items-center gap-2 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider" style={{ color: ACCENT, borderColor: `${ACCENT}33`, background: `${ACCENT}0d` }}>
               {kindLabel} · Passo {currentStep + 1} de {steps.length}
             </div>
-            <DialogTitle className="mt-1.5 text-2xl font-black tracking-tight leading-tight">Configure sua meta</DialogTitle>
+            <DialogTitle className="mt-1.5 text-2xl font-black tracking-tight leading-tight">
+              {isEdit ? "Editar meta" : "Configure sua meta"}
+            </DialogTitle>
             <DialogDescription className="mt-0.5 text-xs">Campos com * são obrigatórios. Você pode salvar rascunho a qualquer momento.</DialogDescription>
           </div>
         </div>
@@ -362,19 +419,13 @@ function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void
               <Input type="number" min={1} value={g.weight} onChange={(e) => set("weight", Number(e.target.value) || 1)} />
             </div>
           </div>
-          {kind === "projeto" && (
-            <div className="mt-6 border-t border-slate-200 pt-5">
+          <div className="mt-6 border-t border-slate-200 pt-5">
               <div className="mb-3 flex items-center gap-2">
                 <ListChecks className="h-4 w-4" style={{ color: ACCENT }} />
-                <h4 className="text-sm font-bold">Tasks do projeto *</h4>
-                <span className="text-xs text-muted-foreground">— quebre a meta em entregas.</span>
+                <h4 className="text-sm font-bold">Tasks da meta *</h4>
+                <span className="text-xs text-muted-foreground">— mínimo de {MIN_GOAL_TASKS} entregas obrigatórias.</span>
               </div>
               <div className="space-y-2">
-                {(g.tasks || []).length === 0 && (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center text-sm text-muted-foreground">
-                    Nenhuma task ainda. Adicione as entregas necessárias.
-                  </div>
-                )}
                 {(g.tasks || []).map((t) => (
                   <div key={t.id} className="grid grid-cols-1 items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:grid-cols-[1fr_180px_150px_auto]">
                     <Input value={t.title} onChange={(e) => updateTask(t.id, { title: e.target.value })} placeholder="Título da task" />
@@ -401,7 +452,6 @@ function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void
                 </Button>
               </div>
             </div>
-          )}
         </Section>
         )}
 
@@ -489,14 +539,16 @@ function FormStep({ kind, onBack, onDone }: { kind: GoalKind; onBack: () => void
           <Button variant="ghost" onClick={goPrev} disabled={currentStep === 0}>
             <ArrowLeft className="mr-2 h-4 w-4" />Voltar
           </Button>
-          <Button variant="outline" onClick={() => persist("rascunho")}><Save className="mr-2 h-4 w-4" />Salvar rascunho</Button>
+          <Button variant="outline" onClick={() => persist(isEdit ? g.status : "rascunho")}>
+            <Save className="mr-2 h-4 w-4" />{isEdit ? "Salvar alterações" : "Salvar rascunho"}
+          </Button>
           {!isLast ? (
             <Button style={{ background: kindAccent }} onClick={goNext}>
               Próximo<ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           ) : (
-            <Button style={{ background: kindAccent }} onClick={() => persist("enviada")}>
-              <Send className="mr-2 h-4 w-4" />Enviar para aprovação
+            <Button style={{ background: kindAccent }} onClick={() => persist(isEdit ? g.status : "enviada")}>
+              <Send className="mr-2 h-4 w-4" />{isEdit ? "Salvar e fechar" : "Enviar para aprovação"}
             </Button>
           )}
         </div>

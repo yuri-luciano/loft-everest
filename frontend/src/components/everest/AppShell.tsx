@@ -11,6 +11,7 @@ import {
   User,
   LogOut,
   Globe2,
+  BrainCircuit,
 } from "lucide-react";
 import loftLogo from "@/assets/loft-logo.png.asset.json";
 import { useEffect } from "react";
@@ -27,6 +28,7 @@ function sceneForPath(path: string): EverestSceneKey {
   if (path.startsWith("/app/pdi")) return "basecamp";
   if (path.startsWith("/app/analytics")) return "twilight";
   if (path.startsWith("/app/admin")) return "twilight";
+  if (path.startsWith("/app/auditor")) return "twilight";
   if (path.startsWith("/app/profile")) return "dawn";
   return "hero";
 }
@@ -40,6 +42,7 @@ const nav = [
   { to: "/app/feedbacks", label: "Feedbacks", icon: MessageSquare },
   { to: "/app/pdi", label: "PDI", icon: Sparkles },
   { to: "/app/analytics", label: "Dashboard", icon: BarChart3 },
+  { to: "/app/auditor", label: "Auditor de Metas", icon: BrainCircuit },
   { to: "/app/admin", label: "Administração", icon: Shield },
   { to: "/app/profile", label: "Meu perfil", icon: User },
 ];

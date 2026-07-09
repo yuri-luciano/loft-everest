@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageHeader, StatCard } from "@/components/everest/PageHeader";
 import {
   useGoals,
@@ -11,7 +11,9 @@ import {
   addApproval,
   newId,
 } from "@/lib/everest/storage";
-import { analyzeSmartGoal, calculateProgress, calculateRisk } from "@/lib/everest/smart";
+import { calculateProgress, calculateRisk } from "@/lib/everest/smart";
+import { getGoalClassificationLabel } from "@/lib/everest/goal-ids";
+import { MIN_GOAL_TASKS, TASK_LABELS } from "@/lib/everest/tasks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -31,6 +33,8 @@ import {
   AlertTriangle,
   ListFilter,
   Search as SearchIcon,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Goal, GoalStatus } from "@/lib/everest/types";
@@ -48,6 +52,8 @@ type ColumnDef = {
 };
 
 type Ctx = { goals: Goal[]; parentName: (id?: string) => string };
+
+const PAGE_SIZE = 10;
 
 const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "");
 const fmtDateTime = (iso?: string) =>
@@ -105,14 +111,14 @@ function ColumnHeaderFilter({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`group flex w-full items-center justify-between gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wider transition-colors hover:bg-primary/10 ${
-            isFiltered ? "text-primary" : "text-muted-foreground"
+          className={`group flex w-full items-center justify-between gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wider transition-colors hover:bg-accent/10 ${
+            isFiltered ? "text-accent" : "text-muted-foreground"
           }`}
         >
           <span className="truncate">{label}</span>
           <ListFilter
             className={`h-3.5 w-3.5 shrink-0 transition ${
-              isFiltered ? "text-primary" : "text-muted-foreground/60 group-hover:text-primary"
+              isFiltered ? "text-accent" : "text-muted-foreground/60 group-hover:text-accent"
             }`}
           />
         </button>
@@ -134,7 +140,7 @@ function ColumnHeaderFilter({
           <div className="mt-2 flex justify-between text-xs">
             <button
               type="button"
-              className="font-medium text-primary hover:underline"
+              className="font-medium text-accent hover:underline"
               onClick={() => setPending(new Set(distinct))}
             >
               Selecionar tudo
@@ -155,7 +161,7 @@ function ColumnHeaderFilter({
             filtered.map((v) => (
               <label
                 key={v}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-primary/10"
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/10"
               >
                 <Checkbox checked={pending.has(v)} onCheckedChange={() => toggle(v)} />
                 <span className="truncate">{v}</span>
@@ -167,7 +173,7 @@ function ColumnHeaderFilter({
           <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
             Cancelar
           </Button>
-          <Button size="sm" style={{ background: "var(--gradient-primary)" }} onClick={apply}>
+          <Button size="sm" style={{ background: "var(--gradient-warm)" }} onClick={apply}>
             Aplicar
           </Button>
         </div>
@@ -189,12 +195,44 @@ function Admin() {
   const columns: ColumnDef[] = useMemo(
     () => [
       {
+        key: "id",
+        label: "ID",
+        width: "min-w-[110px]",
+        accessor: (g) => g.id,
+        render: (g) => (
+          <code className="rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent">{g.id}</code>
+        ),
+      },
+      {
+        key: "classification",
+        label: "Classificação",
+        width: "min-w-[120px]",
+        accessor: (g) => getGoalClassificationLabel(g),
+        render: (g) => {
+          const label = getGoalClassificationLabel(g);
+          return (
+            <Badge
+              variant="outline"
+              className={
+                label === "Global"
+                  ? "border-accent/40 bg-accent/10 text-accent"
+                  : label === "Projeto"
+                    ? "border-[#fd7e49]/40 bg-[#fd7e49]/10 text-[#c35328]"
+                    : "border-orange-300/60 bg-orange-50 text-orange-700"
+              }
+            >
+              {label}
+            </Badge>
+          );
+        },
+      },
+      {
         key: "name",
         label: "Meta",
         width: "min-w-[220px]",
         accessor: (g) => g.name,
         render: (g) => (
-          <Link to="/app/goals/$id" params={{ id: g.id }} className="font-medium hover:text-primary">
+          <Link to="/app/goals/$id" params={{ id: g.id }} className="font-medium hover:text-accent">
             {g.name}
           </Link>
         ),
@@ -295,22 +333,28 @@ function Admin() {
         accessor: (g) => fmtDate(g.deadline),
         render: (g) => <span className="text-xs">{fmtDate(g.deadline) || "—"}</span>,
       },
-      {
-        key: "tasks",
-        label: "Tarefas",
-        accessor: (g) => (g.tasks?.length ? String(g.tasks.length) : "0"),
-        render: (g) => {
-          const t = g.tasks || [];
-          const done = t.filter((x) => x.status === "concluido").length;
-          return t.length ? (
-            <span className="text-xs">
-              {done}/{t.length}
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">—</span>
+      ...Array.from({ length: MIN_GOAL_TASKS }, (_, i) => ({
+        key: `task_${i + 1}`,
+        label: `Task ${i + 1}`,
+        width: "min-w-[160px]",
+        accessor: (g: Goal) => {
+          const t = g.tasks?.[i];
+          if (!t) return "";
+          return `${t.title} · ${TASK_LABELS[t.status]}`;
+        },
+        render: (g: Goal) => {
+          const t = g.tasks?.[i];
+          if (!t) return <span className="text-xs text-muted-foreground">—</span>;
+          return (
+            <div className="min-w-[140px]">
+              <div className="truncate text-xs font-medium">{t.title}</div>
+              <Badge variant="outline" className="mt-0.5 text-[10px]">
+                {TASK_LABELS[t.status]}
+              </Badge>
+            </div>
           );
         },
-      },
+      })),
       {
         key: "evidence",
         label: "Evidência",
@@ -343,6 +387,7 @@ function Admin() {
 
   const [filters, setFilters] = useState<Record<string, string[] | null>>({});
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
     return goals.filter((g) => {
@@ -357,6 +402,21 @@ function Admin() {
       return true;
     });
   }, [goals, filters, columns, ctx, q]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, filters]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const paginated = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
 
   const users = new Set(goals.map((g) => g.ownerEmail)).size;
   const total = goals.length;
@@ -494,6 +554,10 @@ function Admin() {
               </b>
             </li>
             <li>
+              Sem tasks suficientes (&lt; {MIN_GOAL_TASKS}):{" "}
+              <b>{goals.filter((g) => (g.tasks?.length ?? 0) < MIN_GOAL_TASKS).length}</b>
+            </li>
+            <li>
               Em risco alto: <b>{goals.filter((g) => calculateRisk(g) === "alto").length}</b>
             </li>
           </ul>
@@ -519,7 +583,7 @@ function Admin() {
           <div className="text-xs text-muted-foreground">
             {filtered.length} de {total} meta(s)
             {activeFilterCount > 0 && (
-              <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+              <span className="ml-2 rounded-full bg-accent/10 px-2 py-0.5 font-semibold text-accent">
                 {activeFilterCount} filtro(s) na tabela
               </span>
             )}
@@ -536,12 +600,12 @@ function Admin() {
       <div className="group relative mt-6 overflow-hidden rounded-2xl border border-white/40 bg-white/90 shadow-[var(--shadow-soft)] backdrop-blur-xl">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-1"
-          style={{ background: "var(--gradient-primary)" }}
+          style={{ background: "var(--gradient-warm)" }}
         />
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-secondary/40">
+              <TableRow className="bg-orange-50/80">
                 {columns.map((c) => {
                   const values = goals.map((g) => c.accessor(g, ctx) || "");
                   return (
@@ -566,8 +630,8 @@ function Admin() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((g) => (
-                  <TableRow key={g.id} className="hover:bg-primary/5">
+                paginated.map((g) => (
+                  <TableRow key={g.id} className="hover:bg-accent/5">
                     {columns.map((c) => (
                       <TableCell key={c.key} className={c.width}>
                         {c.render ? c.render(g, ctx) : c.accessor(g, ctx) || <span className="text-xs text-muted-foreground">—</span>}
@@ -578,18 +642,7 @@ function Admin() {
                         <Button
                           size="icon"
                           variant="ghost"
-                          title="Reanalisar SMART"
-                          onClick={() => {
-                            updateGoal(g.id, { smart: analyzeSmartGoal(g) });
-                            toast.success("Reanalisado");
-                          }}
-                        >
-                          <Sparkles className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="text-primary"
+                          className="text-accent"
                           title="Aprovar"
                           onClick={() => approve(g, "aprovada")}
                         >
@@ -632,6 +685,52 @@ function Admin() {
             </TableBody>
           </Table>
         </div>
+
+        {filtered.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 bg-orange-50/40 px-4 py-3">
+            <p className="text-xs text-muted-foreground">
+              Mostrando {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} de{" "}
+              {filtered.length} meta(s)
+            </p>
+            <div className="flex items-center gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                className="border-accent/30 text-accent hover:bg-accent/10"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                Anterior
+              </Button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <Button
+                  key={p}
+                  size="sm"
+                  variant={p === page ? "default" : "outline"}
+                  className={
+                    p === page
+                      ? "min-w-9 border-accent bg-accent text-white hover:bg-accent/90"
+                      : "min-w-9 border-accent/30 text-accent hover:bg-accent/10"
+                  }
+                  onClick={() => setPage(p)}
+                >
+                  {p}
+                </Button>
+              ))}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page >= totalPages}
+                className="border-accent/30 text-accent hover:bg-accent/10"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Próxima
+                <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

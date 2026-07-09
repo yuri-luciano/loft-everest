@@ -20,6 +20,7 @@ import { Route as AppPdiRouteImport } from './routes/app.pdi'
 import { Route as AppGoalsRouteImport } from './routes/app.goals'
 import { Route as AppGlobalsRouteImport } from './routes/app.globals'
 import { Route as AppFeedbacksRouteImport } from './routes/app.feedbacks'
+import { Route as AppAuditorRouteImport } from './routes/app.auditor'
 import { Route as AppAnalyticsRouteImport } from './routes/app.analytics'
 import { Route as AppAdminRouteImport } from './routes/app.admin'
 import { Route as AppGoalsNewRouteImport } from './routes/app.goals.new'
@@ -80,6 +81,11 @@ const AppFeedbacksRoute = AppFeedbacksRouteImport.update({
   path: '/feedbacks',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAuditorRoute = AppAuditorRouteImport.update({
+  id: '/auditor',
+  path: '/auditor',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/app/admin': typeof AppAdminRoute
   '/app/analytics': typeof AppAnalyticsRoute
+  '/app/auditor': typeof AppAuditorRoute
   '/app/feedbacks': typeof AppFeedbacksRoute
   '/app/globals': typeof AppGlobalsRoute
   '/app/goals': typeof AppGoalsRouteWithChildren
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/app/admin': typeof AppAdminRoute
   '/app/analytics': typeof AppAnalyticsRoute
+  '/app/auditor': typeof AppAuditorRoute
   '/app/feedbacks': typeof AppFeedbacksRoute
   '/app/globals': typeof AppGlobalsRoute
   '/app/goals': typeof AppGoalsRouteWithChildren
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/app/admin': typeof AppAdminRoute
   '/app/analytics': typeof AppAnalyticsRoute
+  '/app/auditor': typeof AppAuditorRoute
   '/app/feedbacks': typeof AppFeedbacksRoute
   '/app/globals': typeof AppGlobalsRoute
   '/app/goals': typeof AppGoalsRouteWithChildren
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/app/admin'
     | '/app/analytics'
+    | '/app/auditor'
     | '/app/feedbacks'
     | '/app/globals'
     | '/app/goals'
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/app/admin'
     | '/app/analytics'
+    | '/app/auditor'
     | '/app/feedbacks'
     | '/app/globals'
     | '/app/goals'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/app/admin'
     | '/app/analytics'
+    | '/app/auditor'
     | '/app/feedbacks'
     | '/app/globals'
     | '/app/goals'
@@ -290,6 +302,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFeedbacksRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/auditor': {
+      id: '/app/auditor'
+      path: '/auditor'
+      fullPath: '/app/auditor'
+      preLoaderRoute: typeof AppAuditorRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/analytics': {
       id: '/app/analytics'
       path: '/analytics'
@@ -338,6 +357,7 @@ const AppGoalsRouteWithChildren = AppGoalsRoute._addFileChildren(
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
   AppAnalyticsRoute: typeof AppAnalyticsRoute
+  AppAuditorRoute: typeof AppAuditorRoute
   AppFeedbacksRoute: typeof AppFeedbacksRoute
   AppGlobalsRoute: typeof AppGlobalsRoute
   AppGoalsRoute: typeof AppGoalsRouteWithChildren
@@ -351,6 +371,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
   AppAnalyticsRoute: AppAnalyticsRoute,
+  AppAuditorRoute: AppAuditorRoute,
   AppFeedbacksRoute: AppFeedbacksRoute,
   AppGlobalsRoute: AppGlobalsRoute,
   AppGoalsRoute: AppGoalsRouteWithChildren,

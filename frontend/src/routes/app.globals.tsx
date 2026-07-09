@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader, StatCard } from "@/components/everest/PageHeader";
 import { useGoals, deleteGoal } from "@/lib/everest/storage";
+import { globalGoalSortIndex } from "@/lib/everest/global-goals";
 import { calculateProgress } from "@/lib/everest/smart";
 import { GlobalGoalDialog } from "@/components/everest/GlobalGoalDialog";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,13 @@ function Globals() {
   const goals = useGoals();
   const [q, setQ] = useState("");
 
-  const globals = useMemo(() => goals.filter((g) => g.type === "organizacional"), [goals]);
+  const globals = useMemo(
+    () =>
+      goals
+        .filter((g) => g.type === "organizacional")
+        .sort((a, b) => globalGoalSortIndex(a) - globalGoalSortIndex(b)),
+    [goals],
+  );
   const filtered = globals.filter((g) => !q || g.name.toLowerCase().includes(q.toLowerCase()));
 
   const totalLinked = goals.filter((g) => g.parentGoalId).length;
@@ -71,7 +78,7 @@ function Globals() {
           </GlobalGoalDialog>
         </div>
       ) : (
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <div className="mt-6 grid gap-4">
           {filtered.map((g) => {
             const children = goals.filter((x) => x.parentGoalId === g.id);
             const progress = children.length
@@ -85,7 +92,14 @@ function Globals() {
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                     <div className="min-w-0">
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-primary">{g.category} · {g.cycle}</div>
-                      <Link to="/app/goals/$id" params={{ id: g.id }} className="mt-1 block truncate text-lg font-bold hover:text-primary">{g.name}</Link>
+                      <code className="mt-1 inline-block rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">{g.id}</code>
+                      <Link
+                        to="/app/goals/$id"
+                        params={{ id: g.id }}
+                        className="mt-1 block text-lg font-bold leading-snug text-balance hover:text-primary"
+                      >
+                        {g.name}
+                      </Link>
                       <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{g.description || "Sem descrição estratégica."}</p>
                     </div>
                     <div className="flex shrink-0 gap-1">

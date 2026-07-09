@@ -1,8 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/everest/PageHeader";
-import { useGoals, useProfile, deleteGoal, updateGoal } from "@/lib/everest/storage";
-import { analyzeSmartGoal, calculateProgress, calculateRisk } from "@/lib/everest/smart";
+import { useGoals, useProfile, deleteGoal } from "@/lib/everest/storage";
+import { calculateProgress, calculateRisk } from "@/lib/everest/smart";
+import { saveGoalWithAudit } from "@/lib/everest/smart-ai";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PlusCircle, Sparkles, Trash2, Copy, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { Goal } from "@/lib/everest/types";
-import { newId, upsertGoal } from "@/lib/everest/storage";
 import { NewGoalDialog } from "@/components/everest/NewGoalDialog";
 
 export const Route = createFileRoute("/app/goals")({
@@ -35,6 +35,7 @@ function GoalsList() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<string>("all");
   const [type, setType] = useState<string>("all");
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
 
   const mine = useMemo(() => goals.filter((g) => g.ownerEmail === profile?.email), [goals, profile]);
 
@@ -45,19 +46,27 @@ function GoalsList() {
     return true;
   });
 
-  const duplicate = (g: Goal) => {
-    const copy: Goal = { ...g, id: newId("goal"), name: g.name + " (cópia)", status: "rascunho", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-    upsertGoal(copy);
-    toast.success("Meta duplicada");
-  };
-
-  const reanalyze = (g: Goal) => {
-    updateGoal(g.id, { smart: analyzeSmartGoal(g) });
-    toast.success("SMART reanalisado");
+  const duplicate = async (g: Goal) => {
+    const copy: Goal = {
+      ...g,
+      id: "",
+      name: `${g.name} (cópia)`,
+      status: "rascunho",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    await saveGoalWithAudit(copy);
+    toast.success("Meta duplicada e analisada pela IA");
   };
 
   return (
     <div>
+      <NewGoalDialog
+        existing={editingGoal ?? undefined}
+        open={!!editingGoal}
+        onOpenChange={(open) => { if (!open) setEditingGoal(null); }}
+      />
+
       <PageHeader
         title="Minhas metas"
         subtitle="Filtre, analise e evolua suas metas do ciclo."
@@ -110,12 +119,19 @@ function GoalsList() {
             const progress = calculateProgress(g);
             const risk = calculateRisk(g);
             return (
-              <div key={g.id} className="group rounded-2xl border border-border/60 bg-card p-5 shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5">
+              <div
+                key={g.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setEditingGoal(g)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditingGoal(g); } }}
+                className="group cursor-pointer rounded-2xl border border-border/60 bg-card p-5 shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-[var(--shadow-glow)]"
+              >
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-                  <Link to="/app/goals/$id" params={{ id: g.id }} className="min-w-0">
+                  <div className="min-w-0">
                     <div className="truncate font-bold">{g.name}</div>
                     <div className="mt-1 text-xs text-muted-foreground">{g.kpi || "Sem KPI"}</div>
-                  </Link>
+                  </div>
                   <Badge variant={risk === "alto" ? "destructive" : risk === "medio" ? "outline" : "secondary"}>{risk}</Badge>
                 </div>
                 <div className="mt-4 space-y-2">
@@ -130,9 +146,8 @@ function GoalsList() {
                   <Badge variant="outline">{g.type}</Badge>
                   <Badge variant="outline" className="text-primary">SMART {g.smart?.score ?? "?"}</Badge>
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <Button size="sm" variant="ghost" onClick={() => reanalyze(g)}><Sparkles className="mr-1 h-3.5 w-3.5" />SMART</Button>
-                  <Button size="sm" variant="ghost" onClick={() => duplicate(g)}><Copy className="mr-1 h-3.5 w-3.5" />Duplicar</Button>
+                <div className="mt-4 grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                  <Button size="sm" variant="ghost" onClick={() => void duplicate(g)}><Copy className="mr-1 h-3.5 w-3.5" />Duplicar</Button>
                   <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { if (confirm("Excluir meta?")) { deleteGoal(g.id); toast.success("Excluída"); } }}>
                     <Trash2 className="mr-1 h-3.5 w-3.5" />Excluir
                   </Button>

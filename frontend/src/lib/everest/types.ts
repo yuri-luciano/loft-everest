@@ -94,6 +94,12 @@ export interface SmartAnalysis {
   classification: "excelente" | "boa" | "media" | "fraca";
   hasParentGoal: boolean;
   analyzedAt: string;
+  verdicts?: { S: "Sim" | "Não"; M: "Sim" | "Não"; A: "Sim" | "Não"; R: "Sim" | "Não"; T: "Sim" | "Não" };
+  impactType?: "Direta" | "Habilitadora" | "Eficiência" | "Nenhum";
+  linkedGlobalGoal?: string;
+  criticity?: "Baixa (80-100%)" | "Média (60-79%)" | "Alta (≤40%)";
+  executiveInsight?: string;
+  source?: "gemini" | "fallback";
 }
 
 export interface ProgressUpdate {

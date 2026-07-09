@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader } from "@/components/everest/PageHeader";
 import { useGoals, useUpdates, useFeedbacks, useApprovals, updateGoal, addUpdate, newId, addApproval } from "@/lib/everest/storage";
-import { analyzeSmartGoal, calculateProgress, calculateRisk } from "@/lib/everest/smart";
+import { calculateProgress, calculateRisk } from "@/lib/everest/smart";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
@@ -11,9 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sparkles, Send, CheckCircle2, XCircle, Undo2 } from "lucide-react";
+import { Send, CheckCircle2, XCircle, Undo2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import type { Goal } from "@/lib/everest/types";
+import { NewGoalDialog } from "@/components/everest/NewGoalDialog";
 
 export const Route = createFileRoute("/app/goals/$id")({
   component: GoalDetail,
@@ -28,6 +29,7 @@ function GoalDetail() {
   const approvals = useApprovals().filter((a) => a.goalId === id);
   const goal = goals.find((g) => g.id === id);
   const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
 
   if (!goal) return <div className="p-8">Meta não encontrada. <Link to="/app/goals" className="text-primary">Voltar</Link></div>;
 
@@ -37,15 +39,16 @@ function GoalDetail() {
 
   return (
     <div>
+      {goal && (
+        <NewGoalDialog existing={goal} open={editing} onOpenChange={setEditing} />
+      )}
+
       <PageHeader
         title={goal.name}
         subtitle={`${goal.kpi} · ${goal.ownerName}`}
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => { updateGoal(goal.id, { smart: analyzeSmartGoal(goal) }); toast.success("Reanalisado"); }}
-          >
-            <Sparkles className="mr-2 h-4 w-4" /> Reanalisar SMART
+          <Button variant="secondary" onClick={() => setEditing(true)}>
+            <Pencil className="mr-2 h-4 w-4" /> Editar meta
           </Button>
         }
       />
@@ -84,6 +87,7 @@ function GoalDetail() {
 
         <TabsContent value="overview">
           <div className="grid gap-6 md:grid-cols-2">
+            <Info label="ID"><code className="rounded bg-secondary px-1.5 py-0.5 text-xs">{goal.id}</code></Info>
             <Info label="Descrição">{goal.description || "—"}</Info>
             <Info label="Área / Time">{goal.area} · {goal.team}</Info>
             <Info label="Gestor">{goal.manager}</Info>
@@ -160,22 +164,56 @@ function SmartTab({ goal }: { goal: Goal }) {
   const s = goal.smart;
   if (!s) return (
     <div className="rounded-2xl border border-dashed border-border/60 p-8 text-center">
-      <p className="text-sm text-muted-foreground">Ainda não analisada. Use o botão “Reanalisar SMART”.</p>
+      <p className="text-sm text-muted-foreground">A análise SMART será gerada automaticamente ao salvar a meta.</p>
     </div>
   );
+  const criteria = [
+    { k: "S" as const, label: "Específico" },
+    { k: "M" as const, label: "Mensurável" },
+    { k: "A" as const, label: "Atingível" },
+    { k: "R" as const, label: "Relevante" },
+    { k: "T" as const, label: "Temporal" },
+  ];
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 md:grid-cols-5">
-        {(["S","M","A","R","T"] as const).map((k) => (
-          <div key={k} className="rounded-2xl border border-border/60 bg-card p-4 text-center">
-            <div className="text-xs text-muted-foreground">{k}</div>
-            <div className="mt-1 text-2xl font-bold">{s.scores[k]}</div>
-            <Progress value={s.scores[k]} className="mt-2 h-1.5" />
-          </div>
-        ))}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {s.source && (
+          <Badge variant="outline" className="border-accent/40 text-accent">
+            Fonte: {s.source === "gemini" ? "Gemini IA" : "Motor de regras"}
+          </Badge>
+        )}
+        {s.criticity && <Badge variant="outline">{s.criticity}</Badge>}
+        {s.impactType && s.impactType !== "Nenhum" && (
+          <Badge variant="outline">Impacto: {s.impactType}</Badge>
+        )}
       </div>
+      <div className="grid gap-3 md:grid-cols-5">
+        {criteria.map(({ k, label }) => {
+          const verdict = s.verdicts?.[k];
+          const score = s.scores[k];
+          return (
+            <div key={k} className="rounded-2xl border border-border/60 bg-card p-4 text-center">
+              <div className="text-xs text-muted-foreground">{k} · {label}</div>
+              {verdict ? (
+                <div className={`mt-1 text-lg font-bold ${verdict === "Sim" ? "text-emerald-600" : "text-rose-600"}`}>
+                  {verdict}
+                </div>
+              ) : (
+                <div className="mt-1 text-2xl font-bold">{score}</div>
+              )}
+              <Progress value={score} className="mt-2 h-1.5" />
+            </div>
+          );
+        })}
+      </div>
+      {s.linkedGlobalGoal && (
+        <div className="rounded-2xl border border-border/60 bg-card p-5">
+          <div className="text-sm font-semibold">Meta global vinculada</div>
+          <p className="mt-1 text-sm">{s.linkedGlobalGoal}</p>
+        </div>
+      )}
       <div className="rounded-2xl border border-border/60 bg-card p-5">
-        <div className="text-sm font-semibold">Diagnóstico</div>
+        <div className="text-sm font-semibold">Diagnóstico (IA)</div>
         <p className="mt-1 text-sm">{s.diagnosis}</p>
       </div>
       {s.strengths.length > 0 && (
@@ -196,10 +234,16 @@ function SmartTab({ goal }: { goal: Goal }) {
           <ul className="mt-2 list-disc pl-5 text-sm">{s.suggestions.map((x, i) => <li key={i}>{x}</li>)}</ul>
         </div>
       )}
-      <div className="rounded-2xl border border-primary/30 bg-primary/5 p-5">
-        <div className="text-sm font-semibold text-primary">Versão SMART sugerida</div>
+      <div className="rounded-2xl border border-accent/30 bg-accent/5 p-5">
+        <div className="text-sm font-semibold text-accent">Sugestão de melhoria (IA)</div>
         <p className="mt-1 text-sm italic">{s.rewritten}</p>
       </div>
+      {s.executiveInsight && (
+        <div className="rounded-2xl border border-border/60 bg-card p-5">
+          <div className="text-sm font-semibold">Insight executivo</div>
+          <p className="mt-1 text-sm text-muted-foreground">{s.executiveInsight}</p>
+        </div>
+      )}
     </div>
   );
 }

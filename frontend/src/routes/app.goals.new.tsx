@@ -7,10 +7,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { newId, upsertGoal, useGoals, useProfile } from "@/lib/everest/storage";
-import { analyzeSmartGoal } from "@/lib/everest/smart";
-import type { Goal } from "@/lib/everest/types";
-import { Save, Send, Sparkles } from "lucide-react";
+import { newId, useGoals, useProfile } from "@/lib/everest/storage";
+import { saveGoalWithAudit } from "@/lib/everest/smart-ai";
+import { createDefaultTasks, MIN_GOAL_TASKS, TASK_LABELS, validateGoalTasks } from "@/lib/everest/tasks";
+import type { Goal, GoalTask, TaskStatus } from "@/lib/everest/types";
+import { Save, Send, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/app/goals/new")({
@@ -23,7 +24,7 @@ function NewGoal() {
   const navigate = useNavigate();
 
   const [g, setG] = useState<Goal>(() => ({
-    id: newId("goal"),
+    id: "",
     name: "",
     description: "",
     ownerEmail: profile?.email || "",
@@ -47,20 +48,37 @@ function NewGoal() {
     notes: "",
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+    tasks: createDefaultTasks(),
   }));
 
   const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setG((s) => ({ ...s, [k]: v }));
 
-  const persist = (status: Goal["status"], analyze = false) => {
+  const addTask = () => {
+    const t: GoalTask = { id: newId("task"), title: "Nova task", status: "nao_iniciado", createdAt: new Date().toISOString() };
+    setG((s) => ({ ...s, tasks: [...(s.tasks || []), t] }));
+  };
+  const updateTask = (id: string, patch: Partial<GoalTask>) => {
+    setG((s) => ({ ...s, tasks: (s.tasks || []).map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+  };
+  const removeTask = (id: string) => {
+    if ((g.tasks || []).length <= MIN_GOAL_TASKS) {
+      toast.error(`A meta deve ter no mínimo ${MIN_GOAL_TASKS} tasks`);
+      return;
+    }
+    setG((s) => ({ ...s, tasks: (s.tasks || []).filter((t) => t.id !== id) }));
+  };
+
+  const persist = async (status: Goal["status"]) => {
     if (!g.name) { toast.error("Dê um nome à meta"); return; }
+    const taskErr = validateGoalTasks(g.tasks);
+    if (taskErr) { toast.error(taskErr); return; }
     const email = g.ownerEmail.trim().toLowerCase();
     const finalOwner = email === profile?.email.toLowerCase() ? profile.email : email;
     const finalName = email === profile?.email.toLowerCase() ? profile.fullName : (g.ownerName || email);
     const withStatus: Goal = { ...g, status, ownerEmail: finalOwner, ownerName: finalName, updatedAt: new Date().toISOString() };
-    const finalGoal = analyze ? { ...withStatus, smart: analyzeSmartGoal(withStatus) } : withStatus;
-    upsertGoal(finalGoal);
+    const saved = await saveGoalWithAudit(withStatus);
     toast.success(status === "enviada" ? "Enviada para aprovação" : "Salva");
-    navigate({ to: "/app/goals/$id", params: { id: finalGoal.id } });
+    navigate({ to: "/app/goals/$id", params: { id: saved.id } });
   };
 
   return (
@@ -154,10 +172,34 @@ function NewGoal() {
             <Textarea rows={2} value={g.notes} onChange={(e) => set("notes", e.target.value)} />
           </div>
 
+          <div className="md:col-span-2 rounded-xl border border-border/60 bg-secondary/20 p-4">
+            <Label className="mb-3 block">Tasks da meta * (mínimo {MIN_GOAL_TASKS})</Label>
+            <div className="space-y-2">
+              {(g.tasks || []).map((t) => (
+                <div key={t.id} className="grid grid-cols-1 items-center gap-2 md:grid-cols-[1fr_180px_auto]">
+                  <Input value={t.title} onChange={(e) => updateTask(t.id, { title: e.target.value })} placeholder="Título da task" />
+                  <Select value={t.status} onValueChange={(v) => updateTask(t.id, { status: v as TaskStatus })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(TASK_LABELS) as TaskStatus[]).map((s) => (
+                        <SelectItem key={s} value={s}>{TASK_LABELS[s]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="ghost" size="icon" className="text-destructive" onClick={() => removeTask(t.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              <Button type="button" variant="outline" className="w-full border-dashed" onClick={addTask}>
+                <Plus className="mr-2 h-4 w-4" />Adicionar task
+              </Button>
+            </div>
+          </div>
+
           <div className="md:col-span-2 flex flex-wrap justify-end gap-2 pt-4">
             <Button variant="outline" onClick={() => persist("rascunho")}><Save className="mr-2 h-4 w-4" />Salvar rascunho</Button>
-            <Button variant="secondary" onClick={() => persist("rascunho", true)}><Sparkles className="mr-2 h-4 w-4" />Salvar e analisar SMART</Button>
-            <Button style={{ background: "var(--gradient-warm)" }} onClick={() => persist("enviada", true)}><Send className="mr-2 h-4 w-4" />Enviar para aprovação</Button>
+            <Button style={{ background: "var(--gradient-warm)" }} onClick={() => persist("enviada")}><Send className="mr-2 h-4 w-4" />Enviar para aprovação</Button>
           </div>
         </CardContent>
       </Card>

@@ -1,5 +1,9 @@
 import { useSyncExternalStore } from "react";
-import type { Profile, Goal, ProgressUpdate, Feedback, PDI, Approval } from "./types";
+import type { Profile, Goal, ProgressUpdate, Feedback, PDI, Approval, GoalTask } from "./types";
+import { GLOBAL_GOALS_SEED, isAllowedGlobalGoal } from "./global-goals";
+import { allocateGoalId, normalizeAllGoalIds } from "./goal-ids";
+import { analyzeSmartGoalLocal } from "./smart-ai";
+import { removeAuditResultForGoal } from "./auditor/storage";
 
 const KEYS = {
   profile: "everest.profile",
@@ -84,12 +88,19 @@ export function saveGoals(list: Goal[]) {
 export function useGoals(): Goal[] {
   return useStorage<Goal[]>(KEYS.goals, []);
 }
-export function upsertGoal(goal: Goal) {
+export function upsertGoal(goal: Goal): Goal {
   const list = getGoals();
-  const idx = list.findIndex((g) => g.id === goal.id);
-  if (idx >= 0) list[idx] = goal;
-  else list.push(goal);
+  const id = goal.id?.trim() ? goal.id.trim() : allocateGoalId(goal, list);
+  const normalized: Goal = {
+    ...goal,
+    id,
+    updatedAt: new Date().toISOString(),
+  };
+  const idx = list.findIndex((g) => g.id === normalized.id);
+  if (idx >= 0) list[idx] = normalized;
+  else list.push(normalized);
   saveGoals(list);
+  return normalized;
 }
 export function updateGoal(id: string, patch: Partial<Goal>) {
   const list = getGoals().map((g) =>
@@ -100,6 +111,7 @@ export function updateGoal(id: string, patch: Partial<Goal>) {
 export function deleteGoal(id: string) {
   saveGoals(getGoals().filter((g) => g.id !== id));
   saveUpdates(getUpdates().filter((u) => u.goalId !== id));
+  removeAuditResultForGoal(id);
 }
 
 // ---- Updates ----
@@ -180,24 +192,114 @@ export function clearAllData() {
   emit();
 }
 
+function defaultTasksForSeed(): GoalTask[] {
+  return Array.from({ length: 4 }, (_, i) => ({
+    id: newId("task"),
+    title: `Task ${i + 1}`,
+    status: "nao_iniciado",
+    createdAt: new Date().toISOString(),
+  }));
+}
+
+function remapGoalIdReferences(idMap: Map<string, string>) {
+  if (idMap.size === 0) return;
+
+  const remap = (value?: string) => (value && idMap.has(value) ? idMap.get(value) : value);
+
+  saveUpdates(getUpdates().map((u) => ({ ...u, goalId: remap(u.goalId) ?? u.goalId })));
+  saveToStorage(
+    KEYS.feedbacks,
+    getFeedbacks().map((f) => ({ ...f, goalId: remap(f.goalId) })),
+  );
+  saveToStorage(
+    KEYS.pdis,
+    getPDIs().map((p) => ({ ...p, goalId: remap(p.goalId) })),
+  );
+  saveToStorage(
+    KEYS.approvals,
+    getApprovals().map((a) => ({ ...a, goalId: remap(a.goalId) ?? a.goalId })),
+  );
+}
+
 // ---- Seed default global goals (idempotent) ----
-const SEED_GLOBALS: Array<{ name: string; category: Goal["category"]; kpi?: string }> = [
-  { name: "Atingir 100% da Receita x BP", category: "receita", kpi: "Receita vs BP" },
-  { name: "Atingir 100% do EBITDA x BP", category: "receita", kpi: "EBITDA vs BP" },
-  { name: "Capacitar áreas parceiras para operar soluções com autonomia", category: "pessoas" },
-  { name: "Evolução da Experiência das Áreas Parceiras e Efetividade das Soluções", category: "cliente" },
-  { name: "Novos contratos de Fiança por imobiliária | L+/L-", category: "produto", kpi: "Contratos por imobiliária" },
-];
+function ensureGoalsHaveIds(goals: Goal[]): Goal[] {
+  return goals.map((g) => (g.id?.trim() ? g : { ...g, id: allocateGoalId(g, goals) }));
+}
+
+function pruneExtraGlobalGoals(goals: Goal[]): { goals: Goal[]; changed: boolean } {
+  const removedIds = new Set<string>();
+
+  const withoutExtras = goals.filter((g) => {
+    if (g.type !== "organizacional") return true;
+    if (isAllowedGlobalGoal(g)) return true;
+    removedIds.add(g.id);
+    return false;
+  });
+
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const deduped = withoutExtras.filter((g) => {
+    if (g.type !== "organizacional") return true;
+    if (seenIds.has(g.id) || seenNames.has(g.name)) {
+      removedIds.add(g.id);
+      return false;
+    }
+    seenIds.add(g.id);
+    seenNames.add(g.name);
+    return true;
+  });
+
+  const withClearedRefs = deduped.map((g) => {
+    if (g.parentGoalId && removedIds.has(g.parentGoalId)) {
+      return { ...g, parentGoalId: undefined };
+    }
+    return g;
+  });
+
+  const changed =
+    removedIds.size > 0 ||
+    withClearedRefs.some((g, i) => g.parentGoalId !== deduped[i]?.parentGoalId);
+
+  return { goals: withClearedRefs, changed };
+}
 
 export function seedDefaultGlobals(cycle = "2026") {
-  const existing = getGoals();
-  const alreadySeeded = existing.some((g) => g.type === "organizacional" && g.notes?.includes("[seed]"));
-  if (alreadySeeded) return;
+  let existing = ensureGoalsHaveIds(getGoals());
+  let changed = false;
+
+  const pruned = pruneExtraGlobalGoals(existing);
+  existing = pruned.goals;
+  changed = changed || pruned.changed;
+
+  existing = existing.map((g) => {
+    let next = g;
+    if (!g.id?.trim()) {
+      next = { ...next, id: allocateGoalId(g, existing) };
+      changed = true;
+    }
+    if ((next.tasks?.length ?? 0) < 4) {
+      next = { ...next, tasks: defaultTasksForSeed() };
+      changed = true;
+    }
+    return next;
+  });
+
+  const normalized = normalizeAllGoalIds(existing);
+  existing = normalized.goals;
+  changed = changed || normalized.changed;
+  if (normalized.changed) {
+    remapGoalIdReferences(normalized.idMap);
+  }
+
+  const existingIds = new Set(existing.map((g) => g.id));
+  const existingNames = new Set(existing.map((g) => g.name));
   const now = new Date().toISOString();
-  const seeds: Goal[] = SEED_GLOBALS
-    .filter((s) => !existing.some((g) => g.name === s.name))
-    .map((s) => ({
-      id: newId("goal"),
+
+  const seeds: Goal[] = GLOBAL_GOALS_SEED.filter(
+    (s) => !existingIds.has(s.id) && !existingNames.has(s.name),
+  ).map((s) => {
+    const base: Goal = {
+      id: s.id,
       name: s.name,
       description: "Meta organizacional estratégica.",
       ownerEmail: "admin@loft.com.br",
@@ -208,12 +310,12 @@ export function seedDefaultGlobals(cycle = "2026") {
       cycle,
       type: "organizacional",
       category: s.category,
-      kpi: s.kpi || "",
+      kpi: s.kpi,
       startValue: 0,
       currentValue: 0,
-      targetValue: 100,
-      unit: "%",
-      deadline: "2026-12-31",
+      targetValue: s.targetValue,
+      unit: s.unit,
+      deadline: `${cycle}-12-31`,
       weight: 1,
       confidence: "media",
       status: "aprovada",
@@ -222,7 +324,18 @@ export function seedDefaultGlobals(cycle = "2026") {
       createdAt: now,
       updatedAt: now,
       goalKind: "numerica",
+      tasks: defaultTasksForSeed(),
       assignees: [],
-    }));
-  if (seeds.length) saveGoals([...existing, ...seeds]);
+    };
+    return { ...base, smart: analyzeSmartGoalLocal(base) };
+  });
+
+  if (changed || seeds.length) {
+    const merged = [...existing, ...seeds];
+    const finalNormalized = normalizeAllGoalIds(merged);
+    if (finalNormalized.changed) {
+      remapGoalIdReferences(finalNormalized.idMap);
+    }
+    saveGoals(finalNormalized.goals);
+  }
 }
