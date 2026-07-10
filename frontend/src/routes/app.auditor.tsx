@@ -132,35 +132,39 @@ function AuditorPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="dashboard" className="space-y-6">
-        <TabsList className="flex h-auto flex-wrap gap-1 bg-white/80 p-1 backdrop-blur">
-          <TabsTrigger value="dashboard" className="data-[state=active]:bg-accent data-[state=active]:text-white">
-            Dashboard
-          </TabsTrigger>
-          <TabsTrigger value="division" className="data-[state=active]:bg-accent data-[state=active]:text-white">
-            Resumo por Divisão
-          </TabsTrigger>
-          <TabsTrigger value="department" className="data-[state=active]:bg-accent data-[state=active]:text-white">
-            Resumo por Departamento
-          </TabsTrigger>
-          <TabsTrigger value="analytic" className="data-[state=active]:bg-accent data-[state=active]:text-white">
-            Tabela Analítica
-          </TabsTrigger>
-        </TabsList>
+        <Tabs defaultValue="dashboard" className="space-y-6">
+          <TabsList className="flex h-auto w-full flex-wrap gap-1.5 rounded-2xl border border-white/50 bg-white/85 p-1.5 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+            {(
+              [
+                ["dashboard", "Dashboard"],
+                ["division", "Resumo por Divisão"],
+                ["department", "Resumo por Departamento"],
+                ["analytic", "Tabela Analítica"],
+              ] as const
+            ).map(([value, label]) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 transition hover:bg-orange-50/80 hover:text-accent data-[state=active]:bg-[linear-gradient(135deg,#c35328_0%,#fd7e49_100%)] data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:hover:text-white"
+              >
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-        <TabsContent value="dashboard">
-          <AuditorDashboard metrics={metrics} />
-        </TabsContent>
-        <TabsContent value="division">
-          <AuditorDivisionTable rows={byDivision} />
-        </TabsContent>
-        <TabsContent value="department">
-          <AuditorDepartmentTable rows={byDepartment} />
-        </TabsContent>
-        <TabsContent value="analytic">
-          <AuditorAnalyticTable results={results} />
-        </TabsContent>
-      </Tabs>
+          <TabsContent value="dashboard">
+            <AuditorDashboard metrics={metrics} goals={goals} />
+          </TabsContent>
+          <TabsContent value="division">
+            <AuditorDivisionTable rows={byDivision} />
+          </TabsContent>
+          <TabsContent value="department">
+            <AuditorDepartmentTable rows={byDepartment} />
+          </TabsContent>
+          <TabsContent value="analytic">
+            <AuditorAnalyticTable results={results} goals={auditableGoals} />
+          </TabsContent>
+        </Tabs>
     </div>
   );
 }

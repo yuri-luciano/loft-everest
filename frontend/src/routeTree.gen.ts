@@ -13,16 +13,14 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppIndexRouteImport } from './routes/app.index'
-import { Route as AppUpdatesRouteImport } from './routes/app.updates'
 import { Route as AppTreeRouteImport } from './routes/app.tree'
+import { Route as AppSkillsAiRouteImport } from './routes/app.skills-ai'
 import { Route as AppProfileRouteImport } from './routes/app.profile'
 import { Route as AppPdiRouteImport } from './routes/app.pdi'
 import { Route as AppGoalsRouteImport } from './routes/app.goals'
 import { Route as AppGlobalsRouteImport } from './routes/app.globals'
 import { Route as AppFeedbacksRouteImport } from './routes/app.feedbacks'
 import { Route as AppAuditorRouteImport } from './routes/app.auditor'
-import { Route as AppAnalyticsRouteImport } from './routes/app.analytics'
-import { Route as AppAdminRouteImport } from './routes/app.admin'
 import { Route as AppGoalsNewRouteImport } from './routes/app.goals.new'
 import { Route as AppGoalsIdRouteImport } from './routes/app.goals.$id'
 
@@ -46,14 +44,14 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppUpdatesRoute = AppUpdatesRouteImport.update({
-  id: '/updates',
-  path: '/updates',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppTreeRoute = AppTreeRouteImport.update({
   id: '/tree',
   path: '/tree',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSkillsAiRoute = AppSkillsAiRouteImport.update({
+  id: '/skills-ai',
+  path: '/skills-ai',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProfileRoute = AppProfileRouteImport.update({
@@ -86,16 +84,6 @@ const AppAuditorRoute = AppAuditorRouteImport.update({
   path: '/auditor',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppAdminRoute = AppAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppGoalsNewRoute = AppGoalsNewRouteImport.update({
   id: '/new',
   path: '/new',
@@ -111,16 +99,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
   '/onboarding': typeof OnboardingRoute
-  '/app/admin': typeof AppAdminRoute
-  '/app/analytics': typeof AppAnalyticsRoute
   '/app/auditor': typeof AppAuditorRoute
   '/app/feedbacks': typeof AppFeedbacksRoute
   '/app/globals': typeof AppGlobalsRoute
   '/app/goals': typeof AppGoalsRouteWithChildren
   '/app/pdi': typeof AppPdiRoute
   '/app/profile': typeof AppProfileRoute
+  '/app/skills-ai': typeof AppSkillsAiRoute
   '/app/tree': typeof AppTreeRoute
-  '/app/updates': typeof AppUpdatesRoute
   '/app/': typeof AppIndexRoute
   '/app/goals/$id': typeof AppGoalsIdRoute
   '/app/goals/new': typeof AppGoalsNewRoute
@@ -128,16 +114,14 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/onboarding': typeof OnboardingRoute
-  '/app/admin': typeof AppAdminRoute
-  '/app/analytics': typeof AppAnalyticsRoute
   '/app/auditor': typeof AppAuditorRoute
   '/app/feedbacks': typeof AppFeedbacksRoute
   '/app/globals': typeof AppGlobalsRoute
   '/app/goals': typeof AppGoalsRouteWithChildren
   '/app/pdi': typeof AppPdiRoute
   '/app/profile': typeof AppProfileRoute
+  '/app/skills-ai': typeof AppSkillsAiRoute
   '/app/tree': typeof AppTreeRoute
-  '/app/updates': typeof AppUpdatesRoute
   '/app': typeof AppIndexRoute
   '/app/goals/$id': typeof AppGoalsIdRoute
   '/app/goals/new': typeof AppGoalsNewRoute
@@ -147,16 +131,14 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
   '/onboarding': typeof OnboardingRoute
-  '/app/admin': typeof AppAdminRoute
-  '/app/analytics': typeof AppAnalyticsRoute
   '/app/auditor': typeof AppAuditorRoute
   '/app/feedbacks': typeof AppFeedbacksRoute
   '/app/globals': typeof AppGlobalsRoute
   '/app/goals': typeof AppGoalsRouteWithChildren
   '/app/pdi': typeof AppPdiRoute
   '/app/profile': typeof AppProfileRoute
+  '/app/skills-ai': typeof AppSkillsAiRoute
   '/app/tree': typeof AppTreeRoute
-  '/app/updates': typeof AppUpdatesRoute
   '/app/': typeof AppIndexRoute
   '/app/goals/$id': typeof AppGoalsIdRoute
   '/app/goals/new': typeof AppGoalsNewRoute
@@ -167,16 +149,14 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/onboarding'
-    | '/app/admin'
-    | '/app/analytics'
     | '/app/auditor'
     | '/app/feedbacks'
     | '/app/globals'
     | '/app/goals'
     | '/app/pdi'
     | '/app/profile'
+    | '/app/skills-ai'
     | '/app/tree'
-    | '/app/updates'
     | '/app/'
     | '/app/goals/$id'
     | '/app/goals/new'
@@ -184,16 +164,14 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/onboarding'
-    | '/app/admin'
-    | '/app/analytics'
     | '/app/auditor'
     | '/app/feedbacks'
     | '/app/globals'
     | '/app/goals'
     | '/app/pdi'
     | '/app/profile'
+    | '/app/skills-ai'
     | '/app/tree'
-    | '/app/updates'
     | '/app'
     | '/app/goals/$id'
     | '/app/goals/new'
@@ -202,16 +180,14 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/onboarding'
-    | '/app/admin'
-    | '/app/analytics'
     | '/app/auditor'
     | '/app/feedbacks'
     | '/app/globals'
     | '/app/goals'
     | '/app/pdi'
     | '/app/profile'
+    | '/app/skills-ai'
     | '/app/tree'
-    | '/app/updates'
     | '/app/'
     | '/app/goals/$id'
     | '/app/goals/new'
@@ -253,18 +229,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/updates': {
-      id: '/app/updates'
-      path: '/updates'
-      fullPath: '/app/updates'
-      preLoaderRoute: typeof AppUpdatesRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/app/tree': {
       id: '/app/tree'
       path: '/tree'
       fullPath: '/app/tree'
       preLoaderRoute: typeof AppTreeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/skills-ai': {
+      id: '/app/skills-ai'
+      path: '/skills-ai'
+      fullPath: '/app/skills-ai'
+      preLoaderRoute: typeof AppSkillsAiRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/profile': {
@@ -309,20 +285,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditorRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/analytics': {
-      id: '/app/analytics'
-      path: '/analytics'
-      fullPath: '/app/analytics'
-      preLoaderRoute: typeof AppAnalyticsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/app/admin': {
-      id: '/app/admin'
-      path: '/admin'
-      fullPath: '/app/admin'
-      preLoaderRoute: typeof AppAdminRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/app/goals/new': {
       id: '/app/goals/new'
       path: '/new'
@@ -355,30 +317,26 @@ const AppGoalsRouteWithChildren = AppGoalsRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
-  AppAdminRoute: typeof AppAdminRoute
-  AppAnalyticsRoute: typeof AppAnalyticsRoute
   AppAuditorRoute: typeof AppAuditorRoute
   AppFeedbacksRoute: typeof AppFeedbacksRoute
   AppGlobalsRoute: typeof AppGlobalsRoute
   AppGoalsRoute: typeof AppGoalsRouteWithChildren
   AppPdiRoute: typeof AppPdiRoute
   AppProfileRoute: typeof AppProfileRoute
+  AppSkillsAiRoute: typeof AppSkillsAiRoute
   AppTreeRoute: typeof AppTreeRoute
-  AppUpdatesRoute: typeof AppUpdatesRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppAdminRoute: AppAdminRoute,
-  AppAnalyticsRoute: AppAnalyticsRoute,
   AppAuditorRoute: AppAuditorRoute,
   AppFeedbacksRoute: AppFeedbacksRoute,
   AppGlobalsRoute: AppGlobalsRoute,
   AppGoalsRoute: AppGoalsRouteWithChildren,
   AppPdiRoute: AppPdiRoute,
   AppProfileRoute: AppProfileRoute,
+  AppSkillsAiRoute: AppSkillsAiRoute,
   AppTreeRoute: AppTreeRoute,
-  AppUpdatesRoute: AppUpdatesRoute,
   AppIndexRoute: AppIndexRoute,
 }
 

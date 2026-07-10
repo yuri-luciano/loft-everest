@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader } from "@/components/everest/PageHeader";
-import { useGoals, useUpdates, useFeedbacks, useApprovals, updateGoal, addUpdate, newId, addApproval } from "@/lib/everest/storage";
+import { useGoals, useUpdates, useFeedbacks, useApprovals, updateGoal, addUpdate, newId, addApproval, useProfile } from "@/lib/everest/storage";
 import { calculateProgress, calculateRisk } from "@/lib/everest/smart";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -28,6 +28,7 @@ function GoalDetail() {
   const feedbacks = useFeedbacks().filter((f) => f.goalId === id);
   const approvals = useApprovals().filter((a) => a.goalId === id);
   const goal = goals.find((g) => g.id === id);
+  const profile = useProfile();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
 
@@ -36,10 +37,14 @@ function GoalDetail() {
   const progress = calculateProgress(goal);
   const risk = calculateRisk(goal);
   const smart = goal.smart;
+  const isOwner = Boolean(
+    profile?.email && goal.ownerEmail.toLowerCase() === profile.email.toLowerCase(),
+  );
+  const isGlobal = goal.type === "organizacional";
 
   return (
     <div>
-      {goal && (
+      {isOwner && !isGlobal && (
         <NewGoalDialog existing={goal} open={editing} onOpenChange={setEditing} />
       )}
 
@@ -47,9 +52,11 @@ function GoalDetail() {
         title={goal.name}
         subtitle={`${goal.kpi} · ${goal.ownerName}`}
         actions={
-          <Button variant="secondary" onClick={() => setEditing(true)}>
-            <Pencil className="mr-2 h-4 w-4" /> Editar meta
-          </Button>
+          isOwner && !isGlobal ? (
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              <Pencil className="mr-2 h-4 w-4" /> Editar meta
+            </Button>
+          ) : undefined
         }
       />
 
@@ -323,7 +330,9 @@ function ApprovalPanel({ goal, onSend }: { goal: Goal; onSend: () => void }) {
   return (
     <div className="rounded-2xl border border-border/60 bg-card p-6">
       <p className="text-sm">Status atual: <b>{goal.status}</b></p>
-      <p className="mt-2 text-sm text-muted-foreground">Ações de aprovação ficam disponíveis para admin em Administração.</p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Ações de aprovação ficam disponíveis no Auditor de Metas (aba Dashboard).
+      </p>
       {goal.status === "rascunho" && <Button className="mt-4" onClick={onSend}><Send className="mr-2 h-4 w-4" />Enviar para aprovação</Button>}
     </div>
   );

@@ -11,9 +11,9 @@ export const TASK_LABELS: Record<TaskStatus, string> = {
 };
 
 export function createDefaultTasks(count = MIN_GOAL_TASKS): GoalTask[] {
-  return Array.from({ length: count }, (_, i) => ({
+  return Array.from({ length: count }, () => ({
     id: newId("task"),
-    title: `Task ${i + 1}`,
+    title: "",
     status: "nao_iniciado" as TaskStatus,
     createdAt: new Date().toISOString(),
   }));
@@ -21,10 +21,10 @@ export function createDefaultTasks(count = MIN_GOAL_TASKS): GoalTask[] {
 
 export function validateGoalTasks(tasks?: GoalTask[]): string | null {
   if (!tasks || tasks.length < MIN_GOAL_TASKS) {
-    return `Adicione no mínimo ${MIN_GOAL_TASKS} tasks`;
+    return `Preencha as ${MIN_GOAL_TASKS} tasks obrigatórias`;
   }
   if (tasks.some((t) => !t.title.trim())) {
-    return "Preencha o título de todas as tasks";
+    return `Preencha o título das ${MIN_GOAL_TASKS} tasks antes de continuar`;
   }
   return null;
 }

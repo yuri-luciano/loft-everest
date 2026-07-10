@@ -75,10 +75,10 @@ function Landing() {
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
             <Link
-              to="/app/analytics"
+              to="/app/auditor"
               className="rounded-full border border-white/20 bg-white/5 px-6 py-3 text-sm font-medium backdrop-blur transition hover:bg-white/10"
             >
-              Ver dashboard
+              Ver auditor de metas
             </Link>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader, StatCard } from "@/components/everest/PageHeader";
 import { useGoals, deleteGoal } from "@/lib/everest/storage";
@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Globe2, PlusCircle, Pencil, Trash2, Target, Users, Search } from "lucide-react";
 import { toast } from "sonner";
+import type { Goal } from "@/lib/everest/types";
 
 export const Route = createFileRoute("/app/globals")({
   component: Globals,
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/app/globals")({
 function Globals() {
   const goals = useGoals();
   const [q, setQ] = useState("");
+  const [editing, setEditing] = useState<Goal | null>(null);
 
   const globals = useMemo(
     () =>
@@ -40,6 +42,12 @@ function Globals() {
 
   return (
     <div>
+      <GlobalGoalDialog
+        existing={editing ?? undefined}
+        open={!!editing}
+        onOpenChange={(open) => { if (!open) setEditing(null); }}
+      />
+
       <PageHeader
         title="Metas globais"
         subtitle="Direção estratégica da organização. As metas dos times conectam-se aqui."
@@ -85,7 +93,20 @@ function Globals() {
               ? Math.round(children.reduce((a, c) => a + calculateProgress(c), 0) / children.length)
               : calculateProgress(g);
             return (
-              <div key={g.id} className="group relative overflow-hidden rounded-2xl border border-white/40 bg-white/85 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-white/70 hover:shadow-[var(--shadow-glow)]">
+              <div
+                key={g.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setEditing(g)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setEditing(g);
+                  }
+                }}
+                style={{ cursor: "pointer" }}
+                className="goal-clickable group relative overflow-hidden rounded-2xl border border-white/40 bg-white/85 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-white/70 hover:shadow-[var(--shadow-glow)]"
+              >
                 <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full opacity-25 blur-2xl transition group-hover:opacity-50" style={{ background: "var(--gradient-primary)" }} />
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-1" style={{ background: "var(--gradient-primary)" }} />
                 <div className="relative">
@@ -93,19 +114,15 @@ function Globals() {
                     <div className="min-w-0">
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-primary">{g.category} · {g.cycle}</div>
                       <code className="mt-1 inline-block rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">{g.id}</code>
-                      <Link
-                        to="/app/goals/$id"
-                        params={{ id: g.id }}
-                        className="mt-1 block text-lg font-bold leading-snug text-balance hover:text-primary"
-                      >
+                      <div className="mt-1 text-lg font-bold leading-snug text-balance">
                         {g.name}
-                      </Link>
+                      </div>
                       <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{g.description || "Sem descrição estratégica."}</p>
                     </div>
-                    <div className="flex shrink-0 gap-1">
-                      <GlobalGoalDialog existing={g}>
-                        <Button variant="ghost" size="icon" title="Editar"><Pencil className="h-4 w-4" /></Button>
-                      </GlobalGoalDialog>
+                    <div className="flex shrink-0 gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <Button variant="ghost" size="icon" title="Editar" onClick={() => setEditing(g)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="text-destructive" title="Excluir" onClick={() => { if (confirm("Excluir meta global? As metas filhas ficarão sem vínculo.")) { deleteGoal(g.id); toast.success("Excluída"); } }}>
                         <Trash2 className="h-4 w-4" />
                       </Button>

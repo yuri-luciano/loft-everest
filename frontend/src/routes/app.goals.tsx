@@ -2,17 +2,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/everest/PageHeader";
 import { useGoals, useProfile, deleteGoal } from "@/lib/everest/storage";
-import { calculateProgress, calculateRisk } from "@/lib/everest/smart";
 import { saveGoalWithAudit } from "@/lib/everest/smart-ai";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Sparkles, Trash2, Copy, Search } from "lucide-react";
+import { PlusCircle, Sparkles, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { Goal } from "@/lib/everest/types";
 import { NewGoalDialog } from "@/components/everest/NewGoalDialog";
+import { GoalSmartTable } from "@/components/everest/GoalSmartTable";
+import { AiAuditScanningModal } from "@/components/everest/AiAuditScanningModal";
 
 export const Route = createFileRoute("/app/goals")({
   component: GoalsList,
@@ -36,6 +35,7 @@ function GoalsList() {
   const [status, setStatus] = useState<string>("all");
   const [type, setType] = useState<string>("all");
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
+  const [auditing, setAuditing] = useState(false);
 
   const mine = useMemo(() => goals.filter((g) => g.ownerEmail === profile?.email), [goals, profile]);
 
@@ -55,12 +55,20 @@ function GoalsList() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    await saveGoalWithAudit(copy);
-    toast.success("Meta duplicada e analisada pela IA");
+    setAuditing(true);
+    try {
+      await saveGoalWithAudit(copy);
+      toast.success("Meta duplicada e analisada pela IA");
+    } catch {
+      toast.error("Não foi possível duplicar a meta");
+    } finally {
+      setAuditing(false);
+    }
   };
 
   return (
     <div>
+      <AiAuditScanningModal open={auditing} />
       <NewGoalDialog
         existing={editingGoal ?? undefined}
         open={!!editingGoal}
@@ -69,7 +77,7 @@ function GoalsList() {
 
       <PageHeader
         title="Minhas metas"
-        subtitle="Filtre, analise e evolua suas metas do ciclo."
+        subtitle="Clique em uma meta para ver o diagnóstico SMART e o que falta para 100%."
         actions={
           <NewGoalDialog>
             <Button className="rounded-full" style={{ background: "var(--gradient-warm)" }}>
@@ -114,48 +122,18 @@ function GoalsList() {
           </NewGoalDialog>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((g) => {
-            const progress = calculateProgress(g);
-            const risk = calculateRisk(g);
-            return (
-              <div
-                key={g.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => setEditingGoal(g)}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditingGoal(g); } }}
-                className="group cursor-pointer rounded-2xl border border-border/60 bg-card p-5 shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-[var(--shadow-glow)]"
-              >
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate font-bold">{g.name}</div>
-                    <div className="mt-1 text-xs text-muted-foreground">{g.kpi || "Sem KPI"}</div>
-                  </div>
-                  <Badge variant={risk === "alto" ? "destructive" : risk === "medio" ? "outline" : "secondary"}>{risk}</Badge>
-                </div>
-                <div className="mt-4 space-y-2">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Progresso</span>
-                    <span className="font-semibold">{progress}%</span>
-                  </div>
-                  <Progress value={progress} />
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2 text-xs">
-                  <Badge variant="outline">{STATUS_LABELS[g.status]}</Badge>
-                  <Badge variant="outline">{g.type}</Badge>
-                  <Badge variant="outline" className="text-primary">SMART {g.smart?.score ?? "?"}</Badge>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                  <Button size="sm" variant="ghost" onClick={() => void duplicate(g)}><Copy className="mr-1 h-3.5 w-3.5" />Duplicar</Button>
-                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { if (confirm("Excluir meta?")) { deleteGoal(g.id); toast.success("Excluída"); } }}>
-                    <Trash2 className="mr-1 h-3.5 w-3.5" />Excluir
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <GoalSmartTable
+          goals={filtered}
+          currentUserEmail={profile?.email}
+          onEdit={setEditingGoal}
+          onDuplicate={(g) => void duplicate(g)}
+          onDelete={(g) => {
+            if (confirm("Excluir meta?")) {
+              deleteGoal(g.id);
+              toast.success("Excluída");
+            }
+          }}
+        />
       )}
     </div>
   );

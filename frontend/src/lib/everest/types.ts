@@ -157,3 +157,13 @@ export interface Approval {
   toStatus: GoalStatus;
   createdAt: string;
 }
+
+export interface GoalChangeLog {
+  id: string;
+  goalId: string;
+  goalName: string;
+  ownerEmail: string;
+  action: "created" | "updated" | "deleted";
+  summary: string;
+  createdAt: string;
+}

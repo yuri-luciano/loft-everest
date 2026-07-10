@@ -1,29 +1,45 @@
 import { GLOBAL_GOALS_SEED } from "../global-goals";
+import { DEFAULT_AI_CONFIG } from "../ai-config/defaults";
+import type { AiAuditorConfig } from "../ai-config/types";
 import type { Goal } from "../types";
 import type { CriticityLevel, GoalAuditInput, GoalAuditResult, ImpactType, SmartVerdict } from "./types";
 
-const ACTION_VERBS = [
-  "aumentar", "reduzir", "lançar", "implementar", "otimizar", "elevar", "atingir",
-  "expandir", "melhorar", "criar", "desenvolver", "entregar", "conquistar", "crescer",
-];
+function csvList(value: string): string[] {
+  return value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
-const VAGUE_PATTERNS = [
-  /fazer reuni/i, /melhorar processos/i, /acompanhar indicadores/i,
-  /rotina/i, /genérico/i, /diversas atividades/i,
-];
+function regexList(value: string): RegExp[] {
+  return csvList(value).map((p) => new RegExp(p, "i"));
+}
 
 function verdict(v: boolean): SmartVerdict {
   return v ? "Sim" : "Não";
 }
 
-function scorePercent(s: SmartVerdict, m: SmartVerdict, a: SmartVerdict, r: SmartVerdict, t: SmartVerdict): number {
-  return [s, m, a, r, t].filter((x) => x === "Sim").length * 20;
+function scorePercent(
+  s: SmartVerdict,
+  m: SmartVerdict,
+  a: SmartVerdict,
+  r: SmartVerdict,
+  t: SmartVerdict,
+  pointsPerCriterion: number,
+): number {
+  return [s, m, a, r, t].filter((x) => x === "Sim").length * pointsPerCriterion;
 }
 
-function criticity(pct: number): CriticityLevel {
-  if (pct >= 80) return "Baixa (80-100%)";
-  if (pct >= 60) return "Média (60-79%)";
-  return "Alta (≤40%)";
+function criticity(pct: number, config: AiAuditorConfig): CriticityLevel {
+  const sorted = [...config.criticityBands].sort((a, b) => b.minPercent - a.minPercent);
+  const band = sorted.find((b) => pct >= b.minPercent);
+  return band?.label ?? "Alta (≤40%)";
+}
+
+function executiveInsight(pct: number, config: AiAuditorConfig): string {
+  const sorted = [...config.criticityBands].sort((a, b) => b.minPercent - a.minPercent);
+  const band = sorted.find((b) => pct >= b.minPercent);
+  return band?.executiveInsight ?? config.criticityBands.at(-1)?.executiveInsight ?? "";
 }
 
 function inferDivision(goal: Goal): string {
@@ -37,12 +53,14 @@ function inferDivision(goal: Goal): string {
   return goal.team || "Não informado";
 }
 
-function evaluateS(goal: Goal): SmartVerdict {
+function evaluateS(goal: Goal, config: AiAuditorConfig): SmartVerdict {
+  const actionVerbs = csvList(config.fallback.actionVerbs);
+  const vaguePatterns = regexList(config.fallback.vaguePatterns);
   const text = `${goal.name} ${goal.description}`.toLowerCase();
-  const hasVerb = ACTION_VERBS.some((v) => text.includes(v));
-  const hasObject = goal.name.trim().length >= 12;
+  const hasVerb = actionVerbs.some((v) => text.includes(v));
+  const hasObject = goal.name.trim().length >= config.fallback.minNameLength;
   const hasScope = Boolean(goal.area || goal.team || goal.description.length > 20);
-  const isVague = VAGUE_PATTERNS.some((p) => p.test(text));
+  const isVague = vaguePatterns.some((p) => p.test(text));
   return verdict(hasVerb && hasObject && hasScope && !isVague);
 }
 
@@ -56,29 +74,34 @@ function evaluateM(goal: Goal): SmartVerdict {
   return verdict(hasNumeric || hasKpi || hasMetricInText || projectTasks);
 }
 
-function evaluateA(goal: Goal, ownerLevel?: string): SmartVerdict {
+function evaluateA(goal: Goal, ownerLevel: string | undefined, config: AiAuditorConfig): SmartVerdict {
   const tasks = goal.tasks || [];
   const meaningfulTasks = tasks.filter((t) => t.title.trim().length > 3 && !/^Task \d+$/.test(t.title));
-  const hasPlan = meaningfulTasks.length >= 2;
+  const hasPlan = meaningfulTasks.length >= config.fallback.minMeaningfulTasks;
   const overAmbitious = goal.type === "individual" && goal.targetValue >= 100 && goal.unit === "%" && !goal.parentGoalId;
   const level = (ownerLevel || "").toLowerCase();
-  const juniorOverreach = /junior|estagi/i.test(level) && goal.weight >= 3;
+  const juniorOverreach = /junior|estagi/i.test(level) && goal.weight >= config.fallback.juniorOverreachWeight;
   return verdict(hasPlan && !overAmbitious && !juniorOverreach);
 }
 
-function evaluateR(goal: Goal): { verdict: SmartVerdict; impact: ImpactType } {
+function matchesKeywords(text: string, keywords: string): boolean {
+  const list = csvList(keywords);
+  return list.some((k) => text.includes(k.toLowerCase()));
+}
+
+function evaluateR(goal: Goal, config: AiAuditorConfig): { verdict: SmartVerdict; impact: ImpactType } {
   if (!goal.parentGoalId) return { verdict: "Não", impact: "Nenhum" };
   const parent = GLOBAL_GOALS_SEED.find((g) => g.id === goal.parentGoalId);
   if (!parent) return { verdict: "Não", impact: "Nenhum" };
 
   const text = `${goal.name} ${goal.description} ${goal.kpi}`.toLowerCase();
-  if (/receita|ebitda|contrato|fiança|imobiliária|fintech/i.test(text)) {
+  if (matchesKeywords(text, config.fallback.relevanceDirectKeywords)) {
     return { verdict: "Sim", impact: "Direta" };
   }
-  if (/processo|dados|infra|tecnologia|plataforma|automação/i.test(text)) {
+  if (matchesKeywords(text, config.fallback.relevanceEnablerKeywords)) {
     return { verdict: "Sim", impact: "Habilitadora" };
   }
-  if (/custo|eficiência|margem|otimizar|reduzir/i.test(text)) {
+  if (matchesKeywords(text, config.fallback.relevanceEfficiencyKeywords)) {
     return { verdict: "Sim", impact: "Eficiência" };
   }
   return { verdict: "Sim", impact: "Direta" };
@@ -88,28 +111,46 @@ function evaluateT(goal: Goal): SmartVerdict {
   return verdict(Boolean(goal.deadline?.trim()));
 }
 
-function buildSuggestion(goal: Goal, s: SmartVerdict, m: SmartVerdict, a: SmartVerdict, r: SmartVerdict, t: SmartVerdict, parentName: string): string {
-  const pct = scorePercent(s, m, a, r, t);
-  if (pct === 100) return "Não se aplica. Meta já aderente à metodologia SMART.";
+function buildSuggestion(
+  goal: Goal,
+  s: SmartVerdict,
+  m: SmartVerdict,
+  a: SmartVerdict,
+  r: SmartVerdict,
+  t: SmartVerdict,
+  parentName: string,
+  config: AiAuditorConfig,
+): string {
+  const pct = scorePercent(s, m, a, r, t, config.pointsPerCriterion);
+  if (pct === 100) return config.perfectSuggestion;
 
-  const verb = ACTION_VERBS.find((v) => goal.name.toLowerCase().includes(v)) || "Atingir";
+  const actionVerbs = csvList(config.fallback.actionVerbs);
+  const verb = actionVerbs.find((v) => goal.name.toLowerCase().includes(v)) || "Atingir";
   const deadline = goal.deadline
     ? new Date(goal.deadline).toLocaleDateString("pt-BR")
     : "até o fim do ciclo";
   const kpi = goal.kpi || "indicador definido";
-  const link = r === "Não" ? ` Vincular à Meta Global aprovada pela liderança.` : parentName ? ` Vínculo: ${parentName}.` : "";
+  const link =
+    r === "Não"
+      ? " Vincular à Meta Global aprovada pela liderança."
+      : parentName
+        ? ` Vínculo: ${parentName}.`
+        : "";
 
   return `${verb.charAt(0).toUpperCase() + verb.slice(1)} ${goal.name.toLowerCase()} com ${kpi} de ${goal.startValue} para ${goal.targetValue} ${goal.unit}, no escopo ${goal.area}/${goal.team}, ${deadline}.${link}`;
 }
 
-export function auditGoalFallback(input: GoalAuditInput): GoalAuditResult {
+export function auditGoalFallback(
+  input: GoalAuditInput,
+  config: AiAuditorConfig = DEFAULT_AI_CONFIG,
+): GoalAuditResult {
   const { goal, globalGoals, ownerRole, ownerLevel } = input;
-  const S = evaluateS(goal);
+  const S = evaluateS(goal, config);
   const M = evaluateM(goal);
-  const A = evaluateA(goal, ownerLevel);
-  const { verdict: R, impact } = evaluateR(goal);
+  const A = evaluateA(goal, ownerLevel, config);
+  const { verdict: R, impact } = evaluateR(goal, config);
   const T = evaluateT(goal);
-  const pct = scorePercent(S, M, A, R, T);
+  const pct = scorePercent(S, M, A, R, T, config.pointsPerCriterion);
   const parent = globalGoals.find((g) => g.id === goal.parentGoalId);
   const parentName = parent?.name || "";
 
@@ -140,20 +181,19 @@ export function auditGoalFallback(input: GoalAuditInput): GoalAuditResult {
     diagnostico: issues.length
       ? `Meta com ${pct}% SMART. Gaps: ${issues.join(", ")}.`
       : `Meta aderente à metodologia SMART (${pct}%).`,
-    sugestaoMelhoria: buildSuggestion(goal, S, M, A, R, T, parentName),
-    grauCriticidade: criticity(pct),
-    insightExecutivo:
-      pct >= 80
-        ? "Meta bem estruturada; priorizar execução e monitoramento."
-        : pct >= 60
-          ? "Meta com base sólida; refinamentos SMART aumentam previsibilidade."
-          : "Meta em risco metodológico; revisão com gestor recomendada antes do ciclo.",
+    sugestaoMelhoria: buildSuggestion(goal, S, M, A, R, T, parentName, config),
+    grauCriticidade: criticity(pct, config),
+    insightExecutivo: executiveInsight(pct, config),
     analyzedAt: new Date().toISOString(),
     source: "fallback",
   };
 }
 
-export function parseGeminiAuditJson(raw: string, input: GoalAuditInput): GoalAuditResult {
+export function parseGeminiAuditJson(
+  raw: string,
+  input: GoalAuditInput,
+  config: AiAuditorConfig = DEFAULT_AI_CONFIG,
+): GoalAuditResult {
   const cleaned = raw.replace(/```json\n?|\n?```/g, "").trim();
   const parsed = JSON.parse(cleaned) as Record<string, string>;
 
@@ -180,12 +220,12 @@ export function parseGeminiAuditJson(raw: string, input: GoalAuditInput): GoalAu
     A,
     R,
     T,
-    smartPercent: pct || scorePercent(S, M, A, R, T),
+    smartPercent: pct || scorePercent(S, M, A, R, T, config.pointsPerCriterion),
     metaGlobalVinculada: parsed["Meta Global Vinculada"] || "Nenhuma",
     tipoImpacto: (parsed["Tipo de Impacto"] as ImpactType) || "Nenhum",
     diagnostico: parsed.Diagnóstico || parsed.Diagnostico || "",
     sugestaoMelhoria: parsed["Sugestão de Melhoria"] || parsed.SugestaoMelhoria || "",
-    grauCriticidade: (parsed["Grau de Criticidade"] as CriticityLevel) || criticity(pct),
+    grauCriticidade: (parsed["Grau de Criticidade"] as CriticityLevel) || criticity(pct, config),
     insightExecutivo: parsed["Insight Executivo"] || parsed.InsightExecutivo || "",
     analyzedAt: new Date().toISOString(),
     source: "gemini",

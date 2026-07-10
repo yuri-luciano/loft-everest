@@ -1,22 +1,46 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHeader, StatCard } from "@/components/everest/PageHeader";
-import { useGoals, useUpdates, useProfile } from "@/lib/everest/storage";
+import { useGoals, useGoalChanges, useProfile } from "@/lib/everest/storage";
 import { calculateProgress, calculateRisk, daysSinceUpdate } from "@/lib/everest/smart";
-import { Target, TrendingUp, AlertTriangle, CheckCircle2, Clock, Sparkles, PlusCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { Target, TrendingUp, AlertTriangle, CheckCircle2, Clock, Sparkles, PlusCircle, History, Lightbulb, MousePointerClick } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { NewGoalDialog } from "@/components/everest/NewGoalDialog";
+import { GoalSmartTable } from "@/components/everest/GoalSmartTable";
+import { SmartMethodologyCard } from "@/components/everest/SmartMethodologyCard";
+import { getSmartGaps, SmartGapsPanel, type SmartGap } from "@/components/everest/SmartGapsPanel";
+import type { Goal } from "@/lib/everest/types";
 
 export const Route = createFileRoute("/app/")({
   component: Home,
 });
 
+function formatChangeDate(iso: string) {
+  return new Date(iso).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+type InsightItem = {
+  kind: "alert" | "suggestion";
+  msg: string;
+  goalId: string;
+  goalName: string;
+  gaps?: SmartGap[];
+};
+
 function Home() {
   const profile = useProfile();
   const goals = useGoals();
-  const updates = useUpdates();
+  const goalChanges = useGoalChanges();
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
+  const [openPriorityId, setOpenPriorityId] = useState<string | null>(null);
+
   const mine = goals.filter((g) => g.ownerEmail === profile?.email);
   const total = mine.length;
   const approved = mine.filter((g) => g.status === "aprovada" || g.status === "em_andamento" || g.status === "concluida").length;
@@ -27,22 +51,89 @@ function Home() {
   const stale = mine.filter((g) => daysSinceUpdate(g) > 15).length;
   const noParent = mine.filter((g) => !g.parentGoalId && g.type !== "organizacional").length;
 
-  const alerts: { msg: string; goalId: string }[] = [];
-  mine.forEach((g) => {
-    if (calculateRisk(g) === "alto") alerts.push({ msg: `"${g.name}" está em risco alto.`, goalId: g.id });
-    if (daysSinceUpdate(g) > 15) alerts.push({ msg: `"${g.name}" sem atualização há ${daysSinceUpdate(g)} dias.`, goalId: g.id });
-    if ((g.smart?.score ?? 100) < 70) alerts.push({ msg: `"${g.name}" com score SMART baixo (${g.smart?.score}).`, goalId: g.id });
-    if (!g.parentGoalId && g.type !== "organizacional") alerts.push({ msg: `"${g.name}" sem vínculo estratégico.`, goalId: g.id });
-  });
+  const insights = useMemo(() => {
+    const items: InsightItem[] = [];
 
-  const priority = [...mine].sort((a, b) => (a.smart?.score ?? 100) - (b.smart?.score ?? 100)).slice(0, 4);
+    mine.forEach((g) => {
+      if (calculateRisk(g) === "alto") {
+        items.push({ kind: "alert", msg: "Esta meta está em risco alto.", goalId: g.id, goalName: g.name });
+      }
+      if (daysSinceUpdate(g) > 15) {
+        items.push({
+          kind: "alert",
+          msg: `Sem atualização há ${daysSinceUpdate(g)} dias.`,
+          goalId: g.id,
+          goalName: g.name,
+        });
+      }
+      if ((g.smart?.score ?? 100) < 70) {
+        items.push({
+          kind: "alert",
+          msg: `Score SMART baixo (${g.smart?.score}).`,
+          goalId: g.id,
+          goalName: g.name,
+        });
+      }
+      if (!g.parentGoalId && g.type !== "organizacional") {
+        items.push({
+          kind: "alert",
+          msg: "Sem vínculo estratégico com uma meta global.",
+          goalId: g.id,
+          goalName: g.name,
+        });
+      }
+
+      const smart = g.smart;
+      if (!smart || (smart.score ?? 100) >= 100) return;
+
+      const gaps = getSmartGaps(g);
+      if (!gaps.length) return;
+
+      items.push({
+        kind: "suggestion",
+        msg: "",
+        goalId: g.id,
+        goalName: g.name,
+        gaps,
+      });
+    });
+
+    return items;
+  }, [mine]);
+
+  const priority = useMemo(() => {
+    const base = [...mine].sort((a, b) => (a.smart?.score ?? 100) - (b.smart?.score ?? 100)).slice(0, 4);
+    if (openPriorityId && !base.some((g) => g.id === openPriorityId)) {
+      const extra = mine.find((g) => g.id === openPriorityId);
+      if (extra) return [extra, ...base].slice(0, 5);
+    }
+    return base;
+  }, [mine, openPriorityId]);
+
   const upcoming = [...mine]
     .filter((g) => g.deadline)
     .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime())
     .slice(0, 4);
 
+  const myChanges = goalChanges
+    .filter((c) => c.ownerEmail === profile?.email)
+    .slice(0, 8);
+
+  const openGoalFromInsight = (goalId: string) => {
+    setOpenPriorityId(goalId);
+    requestAnimationFrame(() => {
+      document.getElementById(`goal-card-${goalId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  };
+
   return (
     <div>
+      <NewGoalDialog
+        existing={editingGoal ?? undefined}
+        open={!!editingGoal}
+        onOpenChange={(open) => { if (!open) setEditingGoal(null); }}
+      />
+
       <PageHeader
         title={`Olá, ${profile?.fullName.split(" ")[0]}!`}
         subtitle="Bem-vindo(a) de volta à sua escalada Everest."
@@ -54,6 +145,10 @@ function Home() {
           </NewGoalDialog>
         }
       />
+
+      <div className="mb-8">
+        <SmartMethodologyCard />
+      </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard label="Total de metas" value={total} icon={<Target className="h-5 w-5" />} accent="primary" />
@@ -76,32 +171,63 @@ function Home() {
           {priority.length === 0 ? (
             <EmptyState />
           ) : (
-            <div className="space-y-3">
-              {priority.map((g) => (
-                <Link key={g.id} to="/app/goals/$id" params={{ id: g.id }} className="block rounded-xl border border-border/60 bg-secondary/40 p-4 transition hover:bg-secondary">
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold">{g.name}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">{g.category} · {g.type}</div>
-                    </div>
-                    <Badge variant="outline" className="shrink-0">{g.smart?.score ?? "?"} SMART</Badge>
-                  </div>
-                  <Progress value={calculateProgress(g)} className="mt-3 h-1.5" />
-                </Link>
-              ))}
-            </div>
+            <GoalSmartTable
+              goals={priority}
+              compact
+              currentUserEmail={profile?.email}
+              onEdit={setEditingGoal}
+              openGoalId={openPriorityId}
+              onOpenGoalIdChange={setOpenPriorityId}
+              emptyMessage="Nenhuma meta prioritária."
+            />
           )}
         </PanelCard>
 
-        <PanelCard accent="danger" title="Alertas inteligentes">
-          {alerts.length === 0 ? (
+        <PanelCard accent="warm" title="Sugestões inteligentes">
+          {insights.length === 0 ? (
             <p className="text-sm text-muted-foreground">Tudo em ordem por aqui! 🎉</p>
           ) : (
             <ul className="space-y-3">
-              {alerts.slice(0, 6).map((a, i) => (
-                <li key={i} className="flex gap-2 rounded-lg bg-accent/5 p-3 text-sm">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-accent" />
-                  <span className="min-w-0">{a.msg}</span>
+              {insights.slice(0, 8).map((item, i) => (
+                <li key={`${item.kind}-${item.goalId}-${i}`}>
+                  <button
+                    type="button"
+                    onClick={() => openGoalFromInsight(item.goalId)}
+                    className="goal-clickable group relative w-full overflow-hidden rounded-xl border border-white/70 bg-white/90 text-left shadow-[0_8px_22px_-14px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-14px_rgba(107,30,46,0.35)]"
+                  >
+                    <div
+                      className="pointer-events-none absolute inset-y-0 left-0 w-1.5"
+                      style={{ background: "linear-gradient(to bottom, #A84A5A, #6B1E2E)" }}
+                    />
+                    <div className="border-b border-[#6B1E2E]/15 bg-gradient-to-r from-[#f8f0f2] to-[#faf5f6] px-3.5 py-2.5 pl-4">
+                      <div className="flex items-start gap-2">
+                        {item.kind === "alert" ? (
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6B1E2E]" />
+                        ) : (
+                          <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6B1E2E]" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B1E2E]">
+                            {item.kind === "alert" ? "Alerta" : "Sugestão"}
+                          </span>
+                          <div className="mt-0.5 text-sm font-bold leading-snug break-words text-foreground">
+                            {item.goalName}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-2.5 px-3.5 py-3 pl-4 text-sm font-normal leading-relaxed text-muted-foreground">
+                      {item.kind === "suggestion" && item.gaps && item.gaps.length > 0 ? (
+                        <SmartGapsPanel gaps={item.gaps} />
+                      ) : (
+                        <p className="font-normal">{item.msg}</p>
+                      )}
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#6B1E2E]">
+                        <MousePointerClick className="h-3.5 w-3.5 shrink-0" />
+                        Clique para abrir a meta na seção ao lado
+                      </div>
+                    </div>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -123,17 +249,23 @@ function Home() {
           )}
         </PanelCard>
         <PanelCard accent="primary" title="Últimas atualizações">
-          {updates.length === 0 ? <EmptyState /> : (
+          {myChanges.length === 0 ? <EmptyState /> : (
             <ul className="space-y-3">
-              {updates.slice(0, 5).map((u) => {
-                const g = goals.find((x) => x.id === u.goalId);
-                return (
-                  <li key={u.id} className="text-sm">
-                    <div className="font-medium truncate">{g?.name || "Meta"}</div>
-                    <div className="text-xs text-muted-foreground">{u.comment || "Sem comentário"} · {new Date(u.createdAt).toLocaleDateString("pt-BR")}</div>
-                  </li>
-                );
-              })}
+              {myChanges.map((c) => (
+                <li key={c.id} className="rounded-lg border border-border/50 bg-secondary/30 p-3 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 font-semibold truncate">{c.goalName}</div>
+                    <Badge variant="outline" className="shrink-0 text-[10px]">
+                      {c.action === "created" ? "Criação" : c.action === "deleted" ? "Exclusão" : "Edição"}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{c.summary}</p>
+                  <div className="mt-2 flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <History className="h-3 w-3" />
+                    {formatChangeDate(c.createdAt)}
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
         </PanelCard>

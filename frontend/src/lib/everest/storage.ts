@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
-import type { Profile, Goal, ProgressUpdate, Feedback, PDI, Approval, GoalTask } from "./types";
+import type { Profile, Goal, ProgressUpdate, Feedback, PDI, Approval, GoalTask, GoalChangeLog } from "./types";
 import { GLOBAL_GOALS_SEED, isAllowedGlobalGoal } from "./global-goals";
 import { allocateGoalId, normalizeAllGoalIds } from "./goal-ids";
-import { analyzeSmartGoalLocal } from "./smart-ai";
 import { removeAuditResultForGoal } from "./auditor/storage";
+import { describeGoalChange, newChangeId } from "./goal-changes";
 
 const KEYS = {
   profile: "everest.profile",
@@ -13,6 +13,7 @@ const KEYS = {
   pdis: "everest.pdis",
   approvals: "everest.approvals",
   settings: "everest.settings",
+  goalChanges: "everest.goalChanges",
 } as const;
 
 export const STORAGE_KEYS = KEYS;
@@ -88,6 +89,17 @@ export function saveGoals(list: Goal[]) {
 export function useGoals(): Goal[] {
   return useStorage<Goal[]>(KEYS.goals, []);
 }
+
+function appendGoalChange(entry: Omit<GoalChangeLog, "id" | "createdAt">) {
+  const list = getGoalChanges();
+  list.unshift({
+    ...entry,
+    id: newChangeId(),
+    createdAt: new Date().toISOString(),
+  });
+  saveGoalChanges(list.slice(0, 500));
+}
+
 export function upsertGoal(goal: Goal): Goal {
   const list = getGoals();
   const id = goal.id?.trim() ? goal.id.trim() : allocateGoalId(goal, list);
@@ -95,20 +107,47 @@ export function upsertGoal(goal: Goal): Goal {
     ...goal,
     id,
     updatedAt: new Date().toISOString(),
+    ...(goal.type === "organizacional" ? { smart: undefined } : {}),
   };
   const idx = list.findIndex((g) => g.id === normalized.id);
+  const before = idx >= 0 ? list[idx] : null;
   if (idx >= 0) list[idx] = normalized;
   else list.push(normalized);
   saveGoals(list);
+  appendGoalChange({
+    goalId: normalized.id,
+    goalName: normalized.name,
+    ownerEmail: normalized.ownerEmail,
+    action: before ? "updated" : "created",
+    summary: describeGoalChange(before, normalized),
+  });
   return normalized;
 }
 export function updateGoal(id: string, patch: Partial<Goal>) {
-  const list = getGoals().map((g) =>
-    g.id === id ? { ...g, ...patch, updatedAt: new Date().toISOString() } : g,
-  );
-  saveGoals(list);
+  const list = getGoals();
+  const before = list.find((g) => g.id === id);
+  if (!before) return;
+  const after = { ...before, ...patch, updatedAt: new Date().toISOString() };
+  saveGoals(list.map((g) => (g.id === id ? after : g)));
+  appendGoalChange({
+    goalId: after.id,
+    goalName: after.name,
+    ownerEmail: after.ownerEmail,
+    action: "updated",
+    summary: describeGoalChange(before, after),
+  });
 }
 export function deleteGoal(id: string) {
+  const goal = getGoals().find((g) => g.id === id);
+  if (goal) {
+    appendGoalChange({
+      goalId: goal.id,
+      goalName: goal.name,
+      ownerEmail: goal.ownerEmail,
+      action: "deleted",
+      summary: describeGoalChange(goal, null),
+    });
+  }
   saveGoals(getGoals().filter((g) => g.id !== id));
   saveUpdates(getUpdates().filter((u) => u.goalId !== id));
   removeAuditResultForGoal(id);
@@ -126,6 +165,17 @@ export function useUpdates(): ProgressUpdate[] {
 }
 export function addUpdate(u: ProgressUpdate) {
   saveUpdates([u, ...getUpdates()]);
+}
+
+// ---- Goal change log ----
+export function getGoalChanges(): GoalChangeLog[] {
+  return getFromStorage<GoalChangeLog[]>(KEYS.goalChanges, []);
+}
+export function saveGoalChanges(list: GoalChangeLog[]) {
+  saveToStorage(KEYS.goalChanges, list);
+}
+export function useGoalChanges(): GoalChangeLog[] {
+  return useStorage<GoalChangeLog[]>(KEYS.goalChanges, []);
 }
 
 // ---- Feedbacks ----
@@ -327,7 +377,7 @@ export function seedDefaultGlobals(cycle = "2026") {
       tasks: defaultTasksForSeed(),
       assignees: [],
     };
-    return { ...base, smart: analyzeSmartGoalLocal(base) };
+    return base;
   });
 
   if (changed || seeds.length) {

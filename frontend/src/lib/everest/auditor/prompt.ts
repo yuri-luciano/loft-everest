@@ -1,61 +1,51 @@
 import { GLOBAL_GOALS_SEED } from "../global-goals";
+import type { AiAuditorConfig } from "../ai-config/types";
+import { DEFAULT_AI_CONFIG } from "../ai-config/defaults";
 import type { GoalAuditInput } from "./types";
 
-const GLOBAL_GOALS_LIST = GLOBAL_GOALS_SEED.map((g) => `- ${g.id}: ${g.name}`).join("\n");
+function globalGoalsList(): string {
+  return GLOBAL_GOALS_SEED.map((g) => `- ${g.id}: ${g.name}`).join("\n");
+}
 
-export function buildAuditorSystemPrompt(): string {
-  return `Você é o Auditor Estratégico de Metas SMART da Loft — PropTech/Fintech B2B para o mercado imobiliário.
-Clientes: imobiliárias segmentadas por porte (L+, L-, M+, M-, S+, S-).
+export function buildAuditorSystemPrompt(config: AiAuditorConfig = DEFAULT_AI_CONFIG): string {
+  const criteriaBlock = config.criteria
+    .map(
+      (c) => `### ${c.key} — ${c.title}
+${c.simRule}
+${c.naoRule}`,
+    )
+    .join("\n\n");
+
+  const impactBlock = config.impactTypes
+    .filter((i) => i.type !== "Nenhum")
+    .map((i) => `- **${i.type}**: ${i.description}`)
+    .join("\n");
+
+  return `Você é o ${config.personaTitle} — ${config.personaDescription}
 
 ## METAS GLOBAIS OFICIAIS (referência para critério R)
-${GLOBAL_GOALS_LIST}
+${globalGoalsList()}
 
 ## REGRAS DE ANÁLISE SMART (julgue cada critério como "Sim" ou "Não")
 
-### S — Específico
-"Sim" apenas se: verbo de ação claro + objeto/entregável claro + escopo/contexto claro.
-"Não" se vaga, genérica ou rotina sem fim claro.
+${criteriaBlock}
 
-### M — Mensurável
-"Sim" se: valor numérico/KPI/target preenchido OU métrica clara no texto OU ações mensuráveis em metas projeto.
-"Não" se sem número, indicador ou alvo objetivo.
-
-### A — Atingível
-"Sim" se: meta desafiadora mas compatível com cargo/nível E plano de ações (tasks) coerente.
-"Não" se: extrapola senioridade, promete resultado global sem controle, ou tasks vazias/vagas.
-
-### R — Relevante (Nexo Causal com Metas Globais)
-"Sim" se houver ponte lógica. Tipo de Impacto: Direta | Habilitadora | Eficiência.
-"Não" se órfã, operacional sem impacto estratégico, ou treinamento sem aplicação.
-
-### T — Temporal
-"Sim" se houver prazo (deadline) ou prazo explícito no texto.
-"Não" se sem horizonte de término.
+## TIPOS DE IMPACTO (critério R)
+${impactBlock}
 
 ## CÁLCULO
-Cada "Sim" = 20 pontos. Total máximo 100%.
+Cada "Sim" = ${config.pointsPerCriterion} pontos. Total máximo ${config.pointsPerCriterion * 5}%.
+
+## GRAUS DE CRITICIDADE
+${config.criticityBands.map((b) => `- ${b.label}: a partir de ${b.minPercent}%`).join("\n")}
 
 ## OUTPUT
 Retorne APENAS JSON válido neste formato (sem markdown):
-{
-  "linha_id": "",
-  "S": "Sim ou Não",
-  "M": "Sim ou Não",
-  "A": "Sim ou Não",
-  "R": "Sim ou Não",
-  "T": "Sim ou Não",
-  "% SMART": "80%",
-  "Meta Global Vinculada": "",
-  "Tipo de Impacto": "Direta | Habilitadora | Eficiência | Nenhum",
-  "Diagnóstico": "",
-  "Sugestão de Melhoria": "",
-  "Grau de Criticidade": "Baixa (80-100%) | Média (60-79%) | Alta (≤40%)",
-  "Insight Executivo": ""
-}
+${config.outputJsonSchema}
 
-Se 100% SMART, Sugestão de Melhoria = "Não se aplica. Meta já aderente à metodologia SMART."
-Caso contrário, reescreva usando: [Verbo] + [objeto] + [indicador] + [escopo] + [prazo] + [vínculo estratégico].
-Se R = Não, exija vínculo com Meta Global na sugestão.`;
+Se 100% SMART, Sugestão de Melhoria = "${config.perfectSuggestion}"
+${config.rewriteHint}
+${config.rNaoHint}`;
 }
 
 export function buildAuditorUserPrompt(input: GoalAuditInput): string {
@@ -72,7 +62,7 @@ Nome: ${goal.name}
 Descrição: ${goal.description || "—"}
 Tipo: ${goal.type} | Formato: ${goal.goalKind || "numerica"}
 Área/Departamento: ${goal.area} | Time: ${goal.team} | Unidade/Divisão: ${goal.unit || goal.team}
-Cargo: ${ownerRole || goal.ownerName} | Level: ${ownerLevel || goal.role || "—"}
+Cargo: ${ownerRole || goal.ownerName} | Level: ${ownerLevel || goal.area || "—"}
 KPI: ${goal.kpi || "—"}
 Valores: ${goal.startValue} → ${goal.currentValue} / ${goal.targetValue} ${goal.unit}
 Prazo: ${goal.deadline || "—"}

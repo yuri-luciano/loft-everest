@@ -1,71 +1,58 @@
 import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { ChevronDown, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import type { GoalAuditResult } from "@/lib/everest/auditor/types";
-import { cn } from "@/lib/utils";
+import type { Goal } from "@/lib/everest/types";
+import { useProfile } from "@/lib/everest/storage";
+import { GoalSmartTable } from "@/components/everest/GoalSmartTable";
 
-function SmartBadge({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-7 w-7 items-center justify-center rounded-md text-xs font-bold",
-        ok ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-600",
-      )}
-      title={label}
-    >
-      {label}
-    </span>
-  );
-}
-
-function criticityTone(c: string) {
-  if (c.startsWith("Baixa")) return "border-emerald-300 bg-emerald-50 text-emerald-700";
-  if (c.startsWith("Média")) return "border-amber-300 bg-amber-50 text-amber-700";
-  return "border-rose-300 bg-rose-50 text-rose-700";
-}
-
-export function AuditorAnalyticTable({ results }: { results: GoalAuditResult[] }) {
+export function AuditorAnalyticTable({
+  results,
+  goals,
+}: {
+  results: GoalAuditResult[];
+  goals: Goal[];
+}) {
+  const profile = useProfile();
   const [division, setDivision] = useState("all");
   const [department, setDepartment] = useState("all");
   const [criticity, setCriticity] = useState("all");
   const [globalMeta, setGlobalMeta] = useState("all");
   const [smartFilter, setSmartFilter] = useState("all");
   const [q, setQ] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
 
   const divisions = useMemo(() => [...new Set(results.map((r) => r.division))], [results]);
   const departments = useMemo(() => [...new Set(results.map((r) => r.department))], [results]);
   const globals = useMemo(() => [...new Set(results.map((r) => r.metaGlobalVinculada))], [results]);
 
-  const filtered = useMemo(() => {
-    return results.filter((r) => {
-      if (q && !r.goalName.toLowerCase().includes(q.toLowerCase())) return false;
-      if (division !== "all" && r.division !== division) return false;
-      if (department !== "all" && r.department !== department) return false;
-      if (criticity !== "all" && !r.grauCriticidade.startsWith(criticity)) return false;
-      if (globalMeta !== "all" && r.metaGlobalVinculada !== globalMeta) return false;
-      if (smartFilter === "100" && r.smartPercent !== 100) return false;
-      if (smartFilter === "low" && r.smartPercent >= 60) return false;
-      if (smartFilter === "S" && r.S === "Não") return false;
-      if (smartFilter === "M" && r.M === "Não") return false;
-      if (smartFilter === "A" && r.A === "Não") return false;
-      if (smartFilter === "R" && r.R === "Não") return false;
-      if (smartFilter === "T" && r.T === "Não") return false;
-      return true;
-    });
-  }, [results, q, division, department, criticity, globalMeta, smartFilter]);
+  const goalsById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
+
+  const filteredGoals = useMemo(() => {
+    return results
+      .filter((r) => {
+        if (q && !r.goalName.toLowerCase().includes(q.toLowerCase())) return false;
+        if (division !== "all" && r.division !== division) return false;
+        if (department !== "all" && r.department !== department) return false;
+        if (criticity !== "all" && !r.grauCriticidade.startsWith(criticity)) return false;
+        if (globalMeta !== "all" && r.metaGlobalVinculada !== globalMeta) return false;
+        if (smartFilter === "100" && r.smartPercent !== 100) return false;
+        if (smartFilter === "low" && r.smartPercent >= 60) return false;
+        if (smartFilter === "S" && r.S === "Não") return false;
+        if (smartFilter === "M" && r.M === "Não") return false;
+        if (smartFilter === "A" && r.A === "Não") return false;
+        if (smartFilter === "R" && r.R === "Não") return false;
+        if (smartFilter === "T" && r.T === "Não") return false;
+        return true;
+      })
+      .map((r) => goalsById.get(r.goalId))
+      .filter((g): g is Goal => Boolean(g));
+  }, [results, goalsById, q, division, department, criticity, globalMeta, smartFilter]);
 
   if (!results.length) {
     return (
       <div className="rounded-2xl border border-dashed border-border/60 bg-white/80 p-12 text-center text-sm text-muted-foreground">
-        Nenhum resultado de auditoria. Clique em &quot;Executar auditoria&quot; para analisar as metas.
+        Nenhum resultado de auditoria. As metas são analisadas automaticamente ao serem criadas ou editadas.
       </div>
     );
   }
@@ -122,73 +109,11 @@ export function AuditorAnalyticTable({ results }: { results: GoalAuditResult[] }
         </Select>
       </div>
 
-      <div className="space-y-2">
-        {filtered.map((r) => (
-          <Collapsible
-            key={r.goalId}
-            open={openId === r.goalId}
-            onOpenChange={(o) => setOpenId(o ? r.goalId : null)}
-          >
-            <div className="rounded-2xl border border-white/60 bg-white/90 shadow-[var(--shadow-soft)]">
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="flex w-full flex-wrap items-center gap-3 p-4 text-left transition hover:bg-accent/5"
-                >
-                  <ChevronDown
-                    className={cn("h-4 w-4 shrink-0 text-accent transition", openId === r.goalId && "rotate-180")}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold">{r.goalName}</span>
-                      <Badge variant="outline" className="text-[10px]">
-                        • {r.taskCount} ações
-                      </Badge>
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {r.area} · {r.role}
-                    </div>
-                  </div>
-                  <div className="text-lg font-black text-accent">{r.smartPercent}%</div>
-                  <div className="flex gap-1">
-                    <SmartBadge ok={r.S === "Sim"} label="S" />
-                    <SmartBadge ok={r.M === "Sim"} label="M" />
-                    <SmartBadge ok={r.A === "Sim"} label="A" />
-                    <SmartBadge ok={r.R === "Sim"} label="R" />
-                    <SmartBadge ok={r.T === "Sim"} label="T" />
-                  </div>
-                  <Badge variant="outline" className={criticityTone(r.grauCriticidade)}>
-                    {r.grauCriticidade.split(" ")[0]}
-                  </Badge>
-                </button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="space-y-3 border-t border-border/60 bg-orange-50/30 px-4 py-4 text-sm">
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-accent">Nexo causal</div>
-                    <p className="mt-1">
-                      <b>Meta global:</b> {r.metaGlobalVinculada} · <b>Impacto:</b> {r.tipoImpacto}
-                    </p>
-                  </div>
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-accent">Diagnóstico</div>
-                    <p className="mt-1 text-muted-foreground">{r.diagnostico}</p>
-                  </div>
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-accent">Sugestão de melhoria</div>
-                    <p className="mt-1">{r.sugestaoMelhoria}</p>
-                  </div>
-                  <div className="text-xs text-muted-foreground italic">{r.insightExecutivo}</div>
-                </div>
-              </CollapsibleContent>
-            </div>
-          </Collapsible>
-        ))}
-      </div>
-
-      {filtered.length === 0 && (
-        <div className="py-8 text-center text-sm text-muted-foreground">Nenhuma meta corresponde aos filtros.</div>
-      )}
+      <GoalSmartTable
+        goals={filteredGoals}
+        currentUserEmail={profile?.email}
+        emptyMessage="Nenhuma meta corresponde aos filtros."
+      />
     </div>
   );
 }

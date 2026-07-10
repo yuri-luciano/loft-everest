@@ -54,7 +54,7 @@ function NewGoal() {
   const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setG((s) => ({ ...s, [k]: v }));
 
   const addTask = () => {
-    const t: GoalTask = { id: newId("task"), title: "Nova task", status: "nao_iniciado", createdAt: new Date().toISOString() };
+    const t: GoalTask = { id: newId("task"), title: "", status: "nao_iniciado", createdAt: new Date().toISOString() };
     setG((s) => ({ ...s, tasks: [...(s.tasks || []), t] }));
   };
   const updateTask = (id: string, patch: Partial<GoalTask>) => {

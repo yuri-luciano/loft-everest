@@ -1,12 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { PageHeader, StatCard } from "@/components/everest/PageHeader";
+import { Link } from "@tanstack/react-router";
 import {
   useGoals,
   updateGoal,
   deleteGoal,
-  exportData,
-  clearAllData,
   useProfile,
   addApproval,
   newId,
@@ -20,34 +17,26 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
+import { GoalDescriptionDialog } from "@/components/everest/GoalDescriptionDialog";
 import {
-  Download,
   Trash2,
   CheckCircle2,
   XCircle,
   Undo2,
-  Sparkles,
-  Shield,
-  Users,
-  Target,
-  AlertTriangle,
   ListFilter,
   Search as SearchIcon,
   ChevronLeft,
   ChevronRight,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Goal, GoalStatus } from "@/lib/everest/types";
-
-export const Route = createFileRoute("/app/admin")({
-  component: Admin,
-});
 
 type ColumnDef = {
   key: string;
   label: string;
   width?: string;
-  accessor: (g: Goal, ctx: Ctx) => string; // for filtering (empty string = "—")
+  accessor: (g: Goal, ctx: Ctx) => string;
   render?: (g: Goal, ctx: Ctx) => ReactNode;
 };
 
@@ -59,6 +48,42 @@ const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("pt-BR
 const fmtDateTime = (iso?: string) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
 
+function DescriptionCell({ goalName, description }: { goalName: string; description?: string }) {
+  const [open, setOpen] = useState(false);
+  const text = description?.trim() || "";
+
+  if (!text) {
+    return <span className="text-xs text-muted-foreground">—</span>;
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        title="Clique para ler a descrição completa"
+        className="goal-clickable group max-w-[280px] rounded-lg border border-transparent px-2 py-1.5 text-left transition hover:border-accent/30 hover:bg-accent/5"
+      >
+        <span className="line-clamp-2 text-xs leading-relaxed text-muted-foreground group-hover:text-foreground">
+          {text}
+        </span>
+        <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-accent opacity-0 transition group-hover:opacity-100">
+          <FileText className="h-3 w-3" />
+          Ler completa
+        </span>
+      </button>
+
+      <GoalDescriptionDialog
+        open={open}
+        onOpenChange={setOpen}
+        goalName={goalName}
+        description={description}
+        readOnly
+      />
+    </>
+  );
+}
+
 function ColumnHeaderFilter({
   label,
   values,
@@ -67,7 +92,7 @@ function ColumnHeaderFilter({
 }: {
   label: string;
   values: string[];
-  active: string[] | null; // null = no filter (all)
+  active: string[] | null;
   onChange: (next: string[] | null) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -75,10 +100,9 @@ function ColumnHeaderFilter({
   const [pending, setPending] = useState<Set<string>>(new Set(active ?? values));
 
   const distinct = useMemo(() => {
-    const set = Array.from(new Set(values.map((v) => (v === "" ? "—" : v)))).sort((a, b) =>
+    return Array.from(new Set(values.map((v) => (v === "" ? "—" : v)))).sort((a, b) =>
       a.localeCompare(b, "pt-BR", { sensitivity: "base" }),
     );
-    return set;
   }, [values]);
 
   const filtered = distinct.filter((v) => !search || v.toLowerCase().includes(search.toLowerCase()));
@@ -100,7 +124,6 @@ function ColumnHeaderFilter({
   };
 
   const apply = () => {
-    // if all selected -> clear filter
     if (pending.size === distinct.length) onChange(null);
     else onChange(Array.from(pending));
     setOpen(false);
@@ -182,7 +205,7 @@ function ColumnHeaderFilter({
   );
 }
 
-function Admin() {
+export function AdminGoalsTable() {
   const profile = useProfile();
   const goals = useGoals();
 
@@ -237,9 +260,13 @@ function Admin() {
           </Link>
         ),
       },
-      { key: "description", label: "Descrição", accessor: (g) => g.description, render: (g) => (
-        <span className="line-clamp-2 max-w-[260px] text-xs text-muted-foreground">{g.description || "—"}</span>
-      ) },
+      {
+        key: "description",
+        label: "Descrição",
+        width: "min-w-[200px]",
+        accessor: (g) => g.description,
+        render: (g) => <DescriptionCell goalName={g.name} description={g.description} />,
+      },
       {
         key: "owner",
         label: "Responsável",
@@ -315,8 +342,15 @@ function Admin() {
       {
         key: "smart",
         label: "SMART",
-        accessor: (g) => String(g.smart?.score ?? ""),
-        render: (g) => <Badge variant="outline">{g.smart?.score ?? "—"}</Badge>,
+        accessor: (g) => (g.type === "organizacional" ? "N/A" : String(g.smart?.score ?? "")),
+        render: (g) =>
+          g.type === "organizacional" ? (
+            <Badge variant="outline" className="text-muted-foreground">
+              N/A
+            </Badge>
+          ) : (
+            <Badge variant="outline">{g.smart?.score ?? "—"}</Badge>
+          ),
       },
       {
         key: "risk",
@@ -418,32 +452,6 @@ function Admin() {
     return filtered.slice(start, start + PAGE_SIZE);
   }, [filtered, page]);
 
-  const users = new Set(goals.map((g) => g.ownerEmail)).size;
-  const total = goals.length;
-  const avgSmart = total ? Math.round(goals.reduce((s, g) => s + (g.smart?.score ?? 0), 0) / total) : 0;
-  const excellent = goals.filter((g) => (g.smart?.score ?? 0) >= 90).length;
-  const good = goals.filter((g) => {
-    const s = g.smart?.score ?? 0;
-    return s >= 75 && s < 90;
-  }).length;
-  const medium = goals.filter((g) => {
-    const s = g.smart?.score ?? 0;
-    return s >= 50 && s < 75;
-  }).length;
-  const weak = goals.filter((g) => (g.smart?.score ?? 0) < 50).length;
-  const pending = goals.filter((g) => g.status === "enviada").length;
-  const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
-
-  const download = () => {
-    const blob = new Blob([JSON.stringify(exportData(), null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `everest-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const approve = (g: Goal, action: "aprovada" | "reprovada" | "devolvida") => {
     let comment = "";
     if (action !== "aprovada") {
@@ -453,7 +461,8 @@ function Admin() {
         return;
       }
     }
-    const newStatus: GoalStatus = action === "aprovada" ? "aprovada" : action === "reprovada" ? "reprovada" : "devolvida";
+    const newStatus: GoalStatus =
+      action === "aprovada" ? "aprovada" : action === "reprovada" ? "reprovada" : "devolvida";
     addApproval({
       id: newId("apv"),
       goalId: g.id,
@@ -471,101 +480,8 @@ function Admin() {
   const activeFilterCount = Object.values(filters).filter((v) => v !== null).length;
 
   return (
-    <div>
-      <PageHeader
-        title="Administração"
-        subtitle="Visão consolidada de todas as metas cadastradas neste navegador."
-        actions={
-          <>
-            <Button variant="outline" onClick={download}>
-              <Download className="mr-2 h-4 w-4" />
-              Exportar JSON
-            </Button>
-            <Button
-              variant="ghost"
-              className="text-destructive"
-              onClick={() => {
-                if (confirm("Limpar TODOS os dados locais?")) {
-                  clearAllData();
-                  toast.success("Base limpa");
-                }
-              }}
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Limpar dados
-            </Button>
-          </>
-        }
-      />
-
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard label="Total de metas" value={total} icon={<Target className="h-5 w-5" />} />
-        <StatCard label="Usuários" value={users} icon={<Users className="h-5 w-5" />} accent="warm" />
-        <StatCard label="Score SMART médio" value={avgSmart} icon={<Sparkles className="h-5 w-5" />} accent="primary" />
-        <StatCard label="Aguardando aprovação" value={pending} icon={<Shield className="h-5 w-5" />} accent="warm" />
-        <StatCard label="% Excelentes" value={`${pct(excellent)}%`} accent="primary" />
-        <StatCard label="% Boas" value={`${pct(good)}%`} accent="primary" />
-        <StatCard label="% Médias" value={`${pct(medium)}%`} accent="warm" />
-        <StatCard label="% Fracas" value={`${pct(weak)}%`} accent="danger" icon={<AlertTriangle className="h-5 w-5" />} />
-      </div>
-
-      {/* Diagnostic card with gradient effects */}
-      <div className="group relative mt-6 overflow-hidden rounded-2xl border border-white/40 bg-white/85 p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:shadow-[var(--shadow-glow)]">
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-1"
-          style={{ background: "var(--gradient-primary)" }}
-        />
-        <div
-          className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full opacity-30 blur-2xl transition group-hover:opacity-60"
-          style={{ background: "var(--gradient-primary)" }}
-        />
-        <div
-          className="pointer-events-none absolute -bottom-20 -left-16 h-40 w-40 rounded-full opacity-25 blur-2xl"
-          style={{ background: "var(--gradient-warm)" }}
-        />
-        <div className="relative">
-          <div className="mb-3 flex items-center gap-2">
-            <div
-              className="grid h-9 w-9 place-items-center rounded-xl text-white shadow-md"
-              style={{ background: "var(--gradient-primary)" }}
-            >
-              <AlertTriangle className="h-4 w-4" />
-            </div>
-            <h3 className="text-lg font-black tracking-tight">Diagnóstico da base</h3>
-          </div>
-          <ul className="grid gap-2 text-sm md:grid-cols-2">
-            <li>
-              Metas mal escritas (SMART {"<"} 50): <b>{weak}</b>
-            </li>
-            <li>
-              Sem mensuração (sem KPI): <b>{goals.filter((g) => !g.kpi).length}</b>
-            </li>
-            <li>
-              Sem prazo: <b>{goals.filter((g) => !g.deadline).length}</b>
-            </li>
-            <li>
-              Sem vínculo estratégico:{" "}
-              <b>{goals.filter((g) => !g.parentGoalId && g.type !== "organizacional").length}</b>
-            </li>
-            <li>
-              Vencidas:{" "}
-              <b>
-                {goals.filter((g) => g.deadline && new Date(g.deadline) < new Date() && g.status !== "concluida").length}
-              </b>
-            </li>
-            <li>
-              Sem tasks suficientes (&lt; {MIN_GOAL_TASKS}):{" "}
-              <b>{goals.filter((g) => (g.tasks?.length ?? 0) < MIN_GOAL_TASKS).length}</b>
-            </li>
-            <li>
-              Em risco alto: <b>{goals.filter((g) => calculateRisk(g) === "alto").length}</b>
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      {/* Search & filter summary */}
-      <div className="group relative mt-6 overflow-hidden rounded-2xl border border-white/40 bg-white/85 p-4 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+    <div className="space-y-4">
+      <div className="group relative overflow-hidden rounded-2xl border border-white/40 bg-white/85 p-4 shadow-[var(--shadow-soft)] backdrop-blur-xl">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-1"
           style={{ background: "var(--gradient-warm)" }}
@@ -581,7 +497,7 @@ function Admin() {
             />
           </div>
           <div className="text-xs text-muted-foreground">
-            {filtered.length} de {total} meta(s)
+            {filtered.length} de {goals.length} meta(s)
             {activeFilterCount > 0 && (
               <span className="ml-2 rounded-full bg-accent/10 px-2 py-0.5 font-semibold text-accent">
                 {activeFilterCount} filtro(s) na tabela
@@ -596,8 +512,7 @@ function Admin() {
         </div>
       </div>
 
-      {/* Table */}
-      <div className="group relative mt-6 overflow-hidden rounded-2xl border border-white/40 bg-white/90 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+      <div className="group relative overflow-hidden rounded-2xl border border-white/40 bg-white/90 shadow-[var(--shadow-soft)] backdrop-blur-xl">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-1"
           style={{ background: "var(--gradient-warm)" }}
@@ -634,7 +549,9 @@ function Admin() {
                   <TableRow key={g.id} className="hover:bg-accent/5">
                     {columns.map((c) => (
                       <TableCell key={c.key} className={c.width}>
-                        {c.render ? c.render(g, ctx) : c.accessor(g, ctx) || <span className="text-xs text-muted-foreground">—</span>}
+                        {c.render ? c.render(g, ctx) : c.accessor(g, ctx) || (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
                       </TableCell>
                     ))}
                     <TableCell className="text-right">

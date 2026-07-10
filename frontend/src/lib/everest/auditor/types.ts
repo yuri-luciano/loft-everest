@@ -34,6 +34,7 @@ export interface GoalAuditInput {
   globalGoals: Array<{ id: string; name: string }>;
   ownerRole?: string;
   ownerLevel?: string;
+  aiConfig?: import("../ai-config/types").AiAuditorConfig;
 }
 
 export interface AuditSession {

@@ -3,15 +3,14 @@ import {
   Home,
   Target,
   Network,
-  Activity,
   MessageSquare,
   Sparkles,
-  BarChart3,
-  Shield,
   User,
   LogOut,
   Globe2,
   BrainCircuit,
+  Wand2,
+  Shield,
 } from "lucide-react";
 import loftLogo from "@/assets/loft-logo.png.asset.json";
 import { useEffect } from "react";
@@ -21,34 +20,67 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { EverestBackdrop, type EverestSceneKey } from "@/components/everest/EverestBackdrop";
 
+type NavItem = {
+  to: string;
+  label: string;
+  icon: typeof Home;
+  exact?: boolean;
+};
+
 function sceneForPath(path: string): EverestSceneKey {
   if (path.startsWith("/app/goals")) return "hero";
   if (path.startsWith("/app/tree")) return "twilight";
-  if (path.startsWith("/app/updates") || path.startsWith("/app/feedbacks")) return "dawn";
+  if (path.startsWith("/app/feedbacks")) return "dawn";
   if (path.startsWith("/app/pdi")) return "basecamp";
-  if (path.startsWith("/app/analytics")) return "twilight";
-  if (path.startsWith("/app/admin")) return "twilight";
+  if (path.startsWith("/app/globals")) return "twilight";
   if (path.startsWith("/app/auditor")) return "twilight";
+  if (path.startsWith("/app/skills-ai")) return "twilight";
   if (path.startsWith("/app/profile")) return "dawn";
   return "hero";
 }
 
-const nav = [
+const mainNav: NavItem[] = [
   { to: "/app", label: "Início", icon: Home, exact: true },
   { to: "/app/goals", label: "Minhas metas", icon: Target },
-  { to: "/app/globals", label: "Metas globais", icon: Globe2 },
   { to: "/app/tree", label: "Árvore de metas", icon: Network },
-  { to: "/app/updates", label: "Atualizações", icon: Activity },
   { to: "/app/feedbacks", label: "Feedbacks", icon: MessageSquare },
   { to: "/app/pdi", label: "PDI", icon: Sparkles },
-  { to: "/app/analytics", label: "Dashboard", icon: BarChart3 },
+];
+
+const adminNav: NavItem[] = [
+  { to: "/app/globals", label: "Metas globais", icon: Globe2 },
   { to: "/app/auditor", label: "Auditor de Metas", icon: BrainCircuit },
-  { to: "/app/admin", label: "Administração", icon: Shield },
-  { to: "/app/profile", label: "Meu perfil", icon: User },
+  { to: "/app/skills-ai", label: "Skills AI", icon: Wand2 },
 ];
 
 function initials(name: string) {
   return name.split(" ").filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
+}
+
+function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+  const active = item.exact
+    ? pathname === item.to
+    : pathname === item.to || pathname.startsWith(item.to + "/");
+  const Icon = item.icon;
+  return (
+    <Link
+      to={item.to}
+      className={cn(
+        "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+        active
+          ? "bg-primary text-primary-foreground shadow-[var(--shadow-glow)]"
+          : "text-white/75 hover:bg-white/10 hover:text-white",
+      )}
+    >
+      <Icon
+        className={cn(
+          "h-4 w-4 shrink-0",
+          active ? "text-primary-foreground" : "text-white/60 group-hover:text-white",
+        )}
+      />
+      <span className="truncate">{item.label}</span>
+    </Link>
+  );
 }
 
 export function AppShell() {
@@ -98,25 +130,26 @@ export function AppShell() {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto">
-          {nav.map((item) => {
-            const active = item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(item.to + "/");
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={cn(
-                  "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
-                  active
-                    ? "bg-primary text-primary-foreground shadow-[var(--shadow-glow)]"
-                    : "text-white/75 hover:bg-white/10 hover:text-white",
-                )}
-              >
-                <Icon className={cn("h-4 w-4 shrink-0", active ? "text-primary-foreground" : "text-white/60 group-hover:text-white")} />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            );
-          })}
+          {mainNav.map((item) => (
+            <NavLink key={item.to} item={item} pathname={pathname} />
+          ))}
+
+          <div className="my-4 border-t border-white/10" />
+
+          <div className="mb-2 flex items-center gap-2 px-3">
+            <Shield className="h-3.5 w-3.5 text-white/40" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">
+              Administração
+            </span>
+          </div>
+
+          {adminNav.map((item) => (
+            <NavLink key={item.to} item={item} pathname={pathname} />
+          ))}
+
+          <div className="my-3 border-t border-white/10" />
+
+          <NavLink item={{ to: "/app/profile", label: "Meu perfil", icon: User }} pathname={pathname} />
         </nav>
 
         <Button

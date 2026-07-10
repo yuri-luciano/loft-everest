@@ -156,3 +156,9 @@
     color: var(--color-foreground);
   }
 }
+
+/* Force hand cursor on interactive goal cards (and all descendants). */
+.goal-clickable,
+.goal-clickable * {
+  cursor: pointer !important;
+}

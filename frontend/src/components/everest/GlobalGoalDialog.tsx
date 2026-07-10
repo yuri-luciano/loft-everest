@@ -1,77 +1,90 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Globe2, Save, Sparkles, ListChecks, Plus, Trash2 } from "lucide-react";
+import { Globe2, Save, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { newId, useProfile } from "@/lib/everest/storage";
+import { useProfile } from "@/lib/everest/storage";
 import { saveGoalWithAudit } from "@/lib/everest/smart-ai";
-import { createDefaultTasks, MIN_GOAL_TASKS, TASK_LABELS, validateGoalTasks } from "@/lib/everest/tasks";
-import type { Goal, GoalTask, TaskStatus } from "@/lib/everest/types";
+import type { Goal } from "@/lib/everest/types";
 
-export function GlobalGoalDialog({ children, existing }: { children: ReactNode; existing?: Goal }) {
+function emptyGlobal(profileEmail: string, profileName: string, cycle: string): Goal {
+  return {
+    id: "",
+    name: "",
+    description: "",
+    ownerEmail: profileEmail || "admin",
+    ownerName: profileName || "Admin",
+    area: "Organização",
+    team: "",
+    manager: profileName || "",
+    cycle: cycle || "",
+    type: "organizacional",
+    category: "receita",
+    kpi: "",
+    startValue: 0,
+    currentValue: 0,
+    targetValue: 0,
+    unit: "%",
+    deadline: "",
+    weight: 3,
+    confidence: "alta",
+    status: "aprovada",
+    evidence: "",
+    notes: "",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    goalKind: "numerica",
+    tasks: [],
+  };
+}
+
+export function GlobalGoalDialog({
+  children,
+  existing,
+  open: controlledOpen,
+  onOpenChange,
+}: {
+  children?: ReactNode;
+  existing?: Goal;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const profile = useProfile();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
 
   const [g, setG] = useState<Goal>(() =>
     existing
-      ? { ...existing, tasks: existing.tasks?.length ? existing.tasks : createDefaultTasks() }
-      : {
-      id: "",
-      name: "",
-      description: "",
-      ownerEmail: profile?.email || "admin",
-      ownerName: profile?.fullName || "Admin",
-      area: "Organização",
-      team: "",
-      manager: profile?.fullName || "",
-      cycle: profile?.cycle || "",
-      type: "organizacional",
-      category: "receita",
-      kpi: "",
-      startValue: 0,
-      currentValue: 0,
-      targetValue: 0,
-      unit: "%",
-      deadline: "",
-      weight: 3,
-      confidence: "alta",
-      status: "aprovada",
-      evidence: "",
-      notes: "",
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      goalKind: "numerica",
-      tasks: createDefaultTasks(),
-    },
+      ? { ...existing, tasks: [] }
+      : emptyGlobal(profile?.email || "", profile?.fullName || "", profile?.cycle || ""),
   );
 
-  const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setG((s) => ({ ...s, [k]: v }));
+  useEffect(() => {
+    if (!open) return;
+    setG(
+      existing
+        ? { ...existing, tasks: [] }
+        : emptyGlobal(profile?.email || "", profile?.fullName || "", profile?.cycle || ""),
+    );
+  }, [open, existing, profile?.email, profile?.fullName, profile?.cycle]);
 
-  const addTask = () => {
-    const t: GoalTask = { id: newId("task"), title: "Nova task", status: "nao_iniciado", createdAt: new Date().toISOString() };
-    setG((s) => ({ ...s, tasks: [...(s.tasks || []), t] }));
-  };
-  const updateTask = (id: string, patch: Partial<GoalTask>) => {
-    setG((s) => ({ ...s, tasks: (s.tasks || []).map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
-  };
-  const removeTask = (id: string) => {
-    if ((g.tasks || []).length <= MIN_GOAL_TASKS) {
-      toast.error(`A meta deve ter no mínimo ${MIN_GOAL_TASKS} tasks`);
-      return;
-    }
-    setG((s) => ({ ...s, tasks: (s.tasks || []).filter((t) => t.id !== id) }));
-  };
+  const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setG((s) => ({ ...s, [k]: v }));
 
   const save = async () => {
     if (!g.name.trim()) { toast.error("Dê um nome à meta global"); return; }
     if (!g.cycle.trim()) { toast.error("Informe o ciclo"); return; }
-    const taskErr = validateGoalTasks(g.tasks);
-    if (taskErr) { toast.error(taskErr); return; }
-    const draft = { ...g, type: "organizacional" as const, updatedAt: new Date().toISOString() };
+    const draft = {
+      ...g,
+      type: "organizacional" as const,
+      tasks: [],
+      smart: undefined,
+      updatedAt: new Date().toISOString(),
+    };
     await saveGoalWithAudit(draft);
     toast.success(existing ? "Meta global atualizada" : "Meta global criada");
     setOpen(false);
@@ -79,7 +92,7 @@ export function GlobalGoalDialog({ children, existing }: { children: ReactNode; 
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <div className="relative overflow-hidden border-b border-border/60 bg-gradient-to-br from-white via-white to-primary/5 px-8 pb-6 pt-8">
           <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full opacity-25 blur-3xl" style={{ background: "var(--gradient-primary)" }} />
@@ -96,7 +109,7 @@ export function GlobalGoalDialog({ children, existing }: { children: ReactNode; 
                   {existing ? "Editar meta global" : "Nova meta global"}
                 </DialogTitle>
                 <DialogDescription className="text-sm">
-                  Metas globais definem a direção estratégica. Times conectam suas metas a elas.
+                  Metas globais definem a direção estratégica. Times conectam suas metas a elas. Não exigem tasks nem análise SMART.
                 </DialogDescription>
               </DialogHeader>
             </div>
@@ -167,35 +180,6 @@ export function GlobalGoalDialog({ children, existing }: { children: ReactNode; 
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border/60 bg-white p-5 shadow-[var(--shadow-soft)]">
-            <div className="mb-3 flex items-center gap-2">
-              <ListChecks className="h-4 w-4 text-primary" />
-              <h4 className="text-sm font-bold">Tasks da meta *</h4>
-              <span className="text-xs text-muted-foreground">Mínimo de {MIN_GOAL_TASKS} entregas.</span>
-            </div>
-            <div className="space-y-2">
-              {(g.tasks || []).map((t) => (
-                <div key={t.id} className="grid grid-cols-1 items-center gap-2 rounded-xl border border-border/60 bg-secondary/20 p-3 md:grid-cols-[1fr_180px_auto]">
-                  <Input value={t.title} onChange={(e) => updateTask(t.id, { title: e.target.value })} placeholder="Título da task" />
-                  <Select value={t.status} onValueChange={(v) => updateTask(t.id, { status: v as TaskStatus })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {(Object.keys(TASK_LABELS) as TaskStatus[]).map((s) => (
-                        <SelectItem key={s} value={s}>{TASK_LABELS[s]}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button variant="ghost" size="icon" className="text-destructive" onClick={() => removeTask(t.id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              <Button type="button" variant="outline" className="w-full border-dashed" onClick={addTask}>
-                <Plus className="mr-2 h-4 w-4" />Adicionar task
-              </Button>
             </div>
           </div>
         </div>

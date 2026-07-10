@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Hash, FolderKanban, Plus, Trash2, X, Send, Save, Users, Target, Info, ListChecks, Compass, ArrowLeft, ArrowRight, Check, StickyNote, CalendarIcon, Maximize2, Pencil } from "lucide-react";
+import { Hash, FolderKanban, Plus, Trash2, X, Send, Save, Users, Target, Info, ListChecks, Compass, ArrowLeft, ArrowRight, Check, CalendarIcon, Maximize2, Pencil } from "lucide-react";
 import { format, parse, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { newId, useGoals, useProfile } from "@/lib/everest/storage";
 import { saveGoalWithAudit } from "@/lib/everest/smart-ai";
 import { createDefaultTasks, MIN_GOAL_TASKS, TASK_LABELS, validateGoalTasks } from "@/lib/everest/tasks";
+import { AiAuditScanningModal } from "@/components/everest/AiAuditScanningModal";
+import { GlobalGoalSelect } from "@/components/everest/GlobalGoalSelect";
 import type { Goal, GoalKind, GoalTask, TaskStatus } from "@/lib/everest/types";
 
 const TASK_TONE: Record<TaskStatus, string> = {
@@ -46,6 +48,7 @@ export function NewGoalDialog({
 
   const [step, setStep] = useState<"kind" | "form">(isEdit ? "form" : "kind");
   const [kind, setKind] = useState<GoalKind>(existing?.goalKind ?? "numerica");
+  const [auditing, setAuditing] = useState(false);
 
   useEffect(() => {
     if (existing) {
@@ -62,31 +65,35 @@ export function NewGoalDialog({
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => {
-        setOpen(v);
-        if (!v) reset();
-      }}
-    >
-      {!isEdit && children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
-      <DialogContent className="max-h-[94vh] gap-0 overflow-hidden p-0 sm:max-w-4xl">
-        {step === "kind" && !isEdit ? (
-          <KindStep
-            onPick={(k) => { setKind(k); setStep("form"); }}
-          />
-        ) : (
-          <FormStep
-            key={existing?.id ?? `new-${kind}`}
-            kind={kind}
-            existing={existing}
-            onBack={isEdit ? () => setOpen(false) : () => setStep("kind")}
-            onDone={() => { setOpen(false); reset(); }}
-            isEdit={isEdit}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(v) => {
+          setOpen(v);
+          if (!v) reset();
+        }}
+      >
+        {!isEdit && children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
+        <DialogContent className="max-h-[94vh] gap-0 overflow-hidden p-0 sm:max-w-4xl">
+          {step === "kind" && !isEdit ? (
+            <KindStep
+              onPick={(k) => { setKind(k); setStep("form"); }}
+            />
+          ) : (
+            <FormStep
+              key={existing?.id ?? `new-${kind}`}
+              kind={kind}
+              existing={existing}
+              onBack={isEdit ? () => setOpen(false) : () => setStep("kind")}
+              onDone={() => { setOpen(false); reset(); }}
+              onAuditChange={setAuditing}
+              isEdit={isEdit}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      <AiAuditScanningModal open={auditing} />
+    </>
   );
 }
 
@@ -156,12 +163,14 @@ function FormStep({
   kind,
   onBack,
   onDone,
+  onAuditChange,
   existing,
   isEdit = false,
 }: {
   kind: GoalKind;
   onBack: () => void;
   onDone: () => void;
+  onAuditChange?: (auditing: boolean) => void;
   existing?: Goal;
   isEdit?: boolean;
 }) {
@@ -213,7 +222,26 @@ function FormStep({
 
   const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setG((s) => ({ ...s, [k]: v }));
 
+  const setType = (type: Goal["type"]) => {
+    setG((s) => {
+      const creator = (profile?.email || s.ownerEmail || "").toLowerCase();
+      if (type === "individual") {
+        return {
+          ...s,
+          type,
+          assignees: creator ? [creator] : [],
+        };
+      }
+      return { ...s, type };
+    });
+    setAssigneeInput("");
+  };
+
   const addAssignee = () => {
+    if (g.type !== "coletiva") {
+      toast.error("Só é possível adicionar responsáveis em metas coletivas");
+      return;
+    }
     const email = assigneeInput.trim().toLowerCase();
     if (!email) return;
     if (g.assignees?.includes(email)) return;
@@ -221,12 +249,13 @@ function FormStep({
     setAssigneeInput("");
   };
   const removeAssignee = (email: string) => {
+    if (g.type !== "coletiva") return;
     if (email === profile?.email.toLowerCase()) return;
     setG((s) => ({ ...s, assignees: (s.assignees || []).filter((e) => e !== email) }));
   };
 
   const addTask = () => {
-    const t: GoalTask = { id: newId("task"), title: "Nova task", status: "nao_iniciado", createdAt: new Date().toISOString() };
+    const t: GoalTask = { id: newId("task"), title: "", status: "nao_iniciado", createdAt: new Date().toISOString() };
     setG((s) => ({ ...s, tasks: [...(s.tasks || []), t] }));
   };
   const updateTask = (id: string, patch: Partial<GoalTask>) => {
@@ -247,7 +276,6 @@ function FormStep({
       { key: "atribuicao", label: "Atribuição", icon: Users },
     ];
     if (kind === "numerica") base.push({ key: "kpi", label: "Indicador", icon: Hash });
-    base.push({ key: "obs", label: "Observações", icon: StickyNote });
     return base;
   }, [kind]);
 
@@ -278,19 +306,42 @@ function FormStep({
       if (err) { setCurrentStep(i); toast.error(err); return; }
     }
 
+    const creator = (profile?.email || g.ownerEmail || "").toLowerCase();
     const draft: Goal = {
       ...g,
+      area: profile?.area || g.area,
+      team: profile?.team || g.team,
+      assignees:
+        g.type === "coletiva"
+          ? g.assignees?.length
+            ? g.assignees
+            : creator
+              ? [creator]
+              : []
+          : creator
+            ? [creator]
+            : [],
       status,
       updatedAt: new Date().toISOString(),
     };
-    const saved = await saveGoalWithAudit(draft);
-    if (isEdit) {
-      toast.success("Meta atualizada e reanalisada pela IA");
-    } else {
-      toast.success(status === "enviada" ? "Meta enviada para aprovação" : "Rascunho salvo");
-    }
+
+    // Close the form immediately; keep the AI scanning modal visible while auditing.
     onDone();
-    if (!isEdit) {
+    onAuditChange?.(true);
+    let saved: Goal | null = null;
+    try {
+      saved = await saveGoalWithAudit(draft);
+      if (isEdit) {
+        toast.success("Meta atualizada e reanalisada pela IA");
+      } else {
+        toast.success(status === "enviada" ? "Meta enviada para aprovação" : "Rascunho salvo");
+      }
+    } catch {
+      toast.error("Não foi possível salvar a meta. Tente novamente.");
+    } finally {
+      onAuditChange?.(false);
+    }
+    if (!isEdit && saved) {
       navigate({ to: "/app/goals/$id", params: { id: saved.id } });
     }
   };
@@ -367,12 +418,11 @@ function FormStep({
                 </span>
               </div>
             ) : (
-              <Select value={g.parentGoalId || ""} onValueChange={(v) => set("parentGoalId", v)}>
-                <SelectTrigger><SelectValue placeholder="Escolha a meta global" /></SelectTrigger>
-                <SelectContent>
-                  {globalGoals.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <GlobalGoalSelect
+                goals={goals}
+                value={g.parentGoalId}
+                onValueChange={(v) => set("parentGoalId", v)}
+              />
             )}
           </div>
         </Section>
@@ -395,22 +445,11 @@ function FormStep({
             </div>
             <div>
               <Label className="mb-1.5 block">Tipo de meta *</Label>
-              <Select value={g.type} onValueChange={(v) => set("type", v as Goal["type"])}>
+              <Select value={g.type} onValueChange={(v) => setType(v as Goal["type"])}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="individual">Individual</SelectItem>
                   <SelectItem value="coletiva">Coletiva</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="mb-1.5 block">Categoria</Label>
-              <Select value={g.category} onValueChange={(v) => set("category", v as Goal["category"])}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {["receita","eficiencia","qualidade","produto","cliente","pessoas","operacoes","tecnologia","outro"].map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -423,28 +462,67 @@ function FormStep({
               <div className="mb-3 flex items-center gap-2">
                 <ListChecks className="h-4 w-4" style={{ color: ACCENT }} />
                 <h4 className="text-sm font-bold">Tasks da meta *</h4>
-                <span className="text-xs text-muted-foreground">— mínimo de {MIN_GOAL_TASKS} entregas obrigatórias.</span>
+                <span className="text-xs text-muted-foreground">
+                  — preencha as {MIN_GOAL_TASKS} entregas para avançar.
+                </span>
               </div>
-              <div className="space-y-2">
-                {(g.tasks || []).map((t) => (
-                  <div key={t.id} className="grid grid-cols-1 items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:grid-cols-[1fr_180px_150px_auto]">
-                    <Input value={t.title} onChange={(e) => updateTask(t.id, { title: e.target.value })} placeholder="Título da task" />
-                    <Select value={t.status} onValueChange={(v) => updateTask(t.id, { status: v as TaskStatus })}>
-                      <SelectTrigger>
-                        <SelectValue>
-                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${TASK_TONE[t.status]}`}>
-                            {TASK_LABELS[t.status]}
-                          </span>
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(Object.keys(TASK_LABELS) as TaskStatus[]).map((s) => (
-                          <SelectItem key={s} value={s}>{TASK_LABELS[s]}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <DateField value={t.deadline || ""} onChange={(v) => updateTask(t.id, { deadline: v })} placeholder="Prazo" />
-                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => removeTask(t.id)}><Trash2 className="h-4 w-4" /></Button>
+              <div className="space-y-3">
+                {(g.tasks || []).map((t, index) => (
+                  <div
+                    key={t.id}
+                    className="group relative overflow-hidden rounded-2xl border border-white/70 bg-white p-3.5 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-16px_rgba(195,83,40,0.35)]"
+                  >
+                    <div
+                      className="pointer-events-none absolute inset-y-0 left-0 w-1"
+                      style={{ background: "linear-gradient(to bottom, #fdba74, #c35328)" }}
+                    />
+                    <div className="flex flex-wrap items-start gap-3 pl-2">
+                      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-orange-50 text-xs font-black text-accent">
+                        {index + 1}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-2.5">
+                        <Input
+                          value={t.title}
+                          onChange={(e) => updateTask(t.id, { title: e.target.value })}
+                          placeholder={`Título da task ${index + 1}`}
+                          className="h-auto border-0 bg-transparent px-0 py-0 text-sm font-semibold shadow-none focus-visible:ring-0"
+                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Select value={t.status} onValueChange={(v) => updateTask(t.id, { status: v as TaskStatus })}>
+                            <SelectTrigger className="h-auto w-auto gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold shadow-none [&>svg]:h-3 [&>svg]:w-3">
+                              <SelectValue>
+                                <span className={cn("inline-flex items-center rounded-full border px-1.5 py-0.5", TASK_TONE[t.status])}>
+                                  {TASK_LABELS[t.status]}
+                                </span>
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {(Object.keys(TASK_LABELS) as TaskStatus[]).map((s) => (
+                                <SelectItem key={s} value={s}>{TASK_LABELS[s]}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <div className="w-[150px]">
+                            <DateField
+                              value={t.deadline || ""}
+                              onChange={(v) => updateTask(t.id, { deadline: v })}
+                              placeholder="Sem prazo"
+                              compact
+                            />
+                          </div>
+                          {(g.tasks || []).length > MIN_GOAL_TASKS && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="ml-auto h-8 w-8 text-destructive opacity-0 transition group-hover:opacity-100"
+                              onClick={() => removeTask(t.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 ))}
                 <Button type="button" variant="outline" className="w-full border-dashed" onClick={addTask}>
@@ -458,13 +536,9 @@ function FormStep({
         {stepKey === "atribuicao" && (
         <Section icon={<Users className="h-4 w-4" />} title="Atribuição" desc="Quem lidera e quem participa da meta." required>
           <div className="grid gap-4 md:grid-cols-2">
-            <div>
+            <div className="md:col-span-2">
               <Label className="mb-1.5 block">Gestor responsável *</Label>
               <Input value={g.manager} onChange={(e) => set("manager", e.target.value)} placeholder="Nome ou e-mail do gestor" />
-            </div>
-            <div>
-              <Label className="mb-1.5 block">Área</Label>
-              <Input value={g.area} onChange={(e) => set("area", e.target.value)} />
             </div>
             <div className="md:col-span-2">
               <Label className="mb-1.5 block">Responsáveis</Label>
@@ -472,16 +546,34 @@ function FormStep({
                 {(g.assignees || []).map((email) => (
                   <Badge key={email} variant="secondary" className="gap-1 rounded-full border py-1 pl-2 pr-1" style={{ background: `${ACCENT}0d`, color: ACCENT, borderColor: `${ACCENT}33` }}>
                     {email}{email === profile?.email.toLowerCase() && <span className="ml-1 text-[10px] text-muted-foreground">(criador)</span>}
-                    {email !== profile?.email.toLowerCase() && (
+                    {g.type === "coletiva" && email !== profile?.email.toLowerCase() && (
                       <button onClick={() => removeAssignee(email)} className="ml-1 rounded-full p-0.5 hover:bg-destructive/20"><X className="h-3 w-3" /></button>
                     )}
                   </Badge>
                 ))}
               </div>
-              <div className="flex gap-2">
-                <Input placeholder="email@loft.com.br" value={assigneeInput} onChange={(e) => setAssigneeInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addAssignee(); } }} />
-                <Button type="button" variant="outline" onClick={addAssignee}><Plus className="h-4 w-4" /></Button>
-              </div>
+              {g.type === "coletiva" ? (
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="email@loft.com.br"
+                    value={assigneeInput}
+                    onChange={(e) => setAssigneeInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addAssignee();
+                      }
+                    }}
+                  />
+                  <Button type="button" variant="outline" onClick={addAssignee}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <p className="rounded-xl border border-dashed border-border/60 bg-slate-50 px-3 py-2 text-xs text-muted-foreground">
+                  Em metas individuais, o único responsável é o criador. Mude o tipo para <b>Coletiva</b> para adicionar mais pessoas.
+                </p>
+              )}
             </div>
           </div>
         </Section>
@@ -523,11 +615,6 @@ function FormStep({
           </Section>
         )}
 
-        {stepKey === "obs" && (
-          <Section icon={<StickyNote className="h-4 w-4" />} title="Observações" desc="Notas internas visíveis ao gestor e ao time.">
-            <Textarea rows={4} value={g.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Comentários adicionais" />
-          </Section>
-        )}
       </div>
 
       {/* Sticky footer */}
@@ -579,7 +666,17 @@ function Section({ title, desc, icon, required, children }: { title: string; des
 // ============ DateField ============
 // Opens the calendar when the field is clicked; allows typing dd/mm/aaaa
 // in an inline input above the calendar.
-function DateField({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+function DateField({
+  value,
+  onChange,
+  placeholder,
+  compact = false,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  compact?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
 
@@ -602,12 +699,15 @@ function DateField({ value, onChange, placeholder }: { value: string; onChange: 
         <button
           type="button"
           className={cn(
-            "flex h-11 w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-2 text-left text-sm shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-all hover:border-slate-400 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15",
-            !displayValue && "text-muted-foreground/70",
+            compact
+              ? "inline-flex h-auto w-full items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-medium text-muted-foreground transition hover:border-accent/40 hover:text-accent"
+              : "flex h-11 w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-2 text-left text-sm shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-all hover:border-slate-400 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15",
+            !displayValue && !compact && "text-muted-foreground/70",
           )}
         >
+          {compact && <CalendarIcon className="h-3 w-3 shrink-0" />}
           <span className="truncate">{displayValue || placeholder || "dd/mm/aaaa"}</span>
-          <CalendarIcon className="ml-2 h-4 w-4 text-slate-400" />
+          {!compact && <CalendarIcon className="ml-2 h-4 w-4 text-slate-400" />}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.35)]">

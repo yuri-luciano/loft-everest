@@ -23,8 +23,9 @@ export async function generatePDIWithAI(goal: Goal, feedbacks: Feedback[]): Prom
 }
 
 export async function generateExecutiveInsightsWithAI(goals: Goal[]): Promise<string[]> {
+  const auditable = goals.filter((g) => g.type !== "organizacional");
   const withSmart = await Promise.all(
-    goals.map(async (g) => ({
+    auditable.map(async (g) => ({
       g,
       smart: g.smart ?? (await analyzeSmartGoalWithAI(g)),
     })),
@@ -35,7 +36,7 @@ export async function generateExecutiveInsightsWithAI(goals: Goal[]): Promise<st
   return [
     `Score SMART médio (IA): ${avg}/100`,
     `${withSmart.filter((x) => x.smart.score < 60).length} meta(s) com aderência crítica (<60%)`,
-    `${goals.filter((g) => !g.parentGoalId && g.type !== "organizacional").length} meta(s) sem vínculo estratégico`,
+    `${auditable.filter((g) => !g.parentGoalId).length} meta(s) sem vínculo estratégico`,
     `${withSmart.filter((x) => x.smart.verdicts?.R === "Não").length} meta(s) com relevância estratégica reprovada pela IA`,
   ];
 }
@@ -45,8 +46,9 @@ export async function generateOneOnOneSummaryWithAI(
   goals: Goal[],
   feedbacks: Feedback[],
 ): Promise<string> {
-  const avg = goals.length
-    ? Math.round(goals.reduce((s, g) => s + (g.smart?.score ?? 0), 0) / goals.length)
+  const auditable = goals.filter((g) => g.type !== "organizacional");
+  const avg = auditable.length
+    ? Math.round(auditable.reduce((s, g) => s + (g.smart?.score ?? 0), 0) / auditable.length)
     : 0;
   return `Resumo 1:1 de ${user.fullName}: ${goals.length} meta(s) ativas, score SMART médio ${avg}% (IA), ${feedbacks.length} feedback(s) recentes.`;
 }
