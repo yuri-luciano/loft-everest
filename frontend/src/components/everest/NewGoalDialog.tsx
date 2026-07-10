@@ -136,7 +136,7 @@ function KindCard({ icon, title, desc, bullets, onClick, accent }: { icon: React
   return (
     <button
       onClick={onClick}
-      className="group relative overflow-hidden rounded-2xl border border-border/60 bg-white p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-white/70 hover:shadow-[var(--shadow-glow)]"
+      className="group relative overflow-hidden rounded-2xl border border-border/60 bg-white/75 p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-white/35 hover:shadow-[var(--shadow-glow)]"
     >
       <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full opacity-25 blur-3xl transition-opacity duration-300 group-hover:opacity-60" style={{ background: accent }} />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 opacity-90" style={{ background: accent }} />
@@ -355,7 +355,7 @@ function FormStep({
   return (
     <div className="flex max-h-[94vh] flex-col">
       {/* Header hero */}
-      <div className="relative border-b border-slate-200 bg-white px-8 pb-5 pt-6">
+      <div className="relative border-b border-slate-200 bg-white/75 px-8 pb-5 pt-6">
         <button onClick={onBack} className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition hover:text-foreground">
           <ArrowLeft className="h-3 w-3" /> {isEdit ? "Fechar" : "Trocar tipo de meta"}
         </button>
@@ -405,7 +405,7 @@ function FormStep({
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto bg-slate-50/60 px-8 py-6">
+      <div className="flex-1 overflow-y-auto bg-slate-50/50 px-8 py-6">
         {stepKey === "vinculo" && (
         <Section icon={<Target className="h-4 w-4" />} title="Vínculo estratégico" desc="Toda meta precisa nascer conectada a uma meta global." required>
           <div>
@@ -470,7 +470,7 @@ function FormStep({
                 {(g.tasks || []).map((t, index) => (
                   <div
                     key={t.id}
-                    className="group relative overflow-hidden rounded-2xl border border-white/70 bg-white p-3.5 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-16px_rgba(195,83,40,0.35)]"
+                    className="group relative overflow-hidden rounded-2xl border border-white/35 bg-white/75 p-3.5 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-16px_rgba(195,83,40,0.35)]"
                   >
                     <div
                       className="pointer-events-none absolute inset-y-0 left-0 w-1"
@@ -618,7 +618,7 @@ function FormStep({
       </div>
 
       {/* Sticky footer */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-8 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white/75 px-8 py-4">
         <div className="text-xs text-muted-foreground min-w-0 truncate">
           Vinculada a: <b className="text-foreground">{goals.find((x) => x.id === g.parentGoalId)?.name || "—"}</b>
         </div>
@@ -646,7 +646,7 @@ function FormStep({
 
 function Section({ title, desc, icon, required, children }: { title: string; desc?: string; icon?: ReactNode; required?: boolean; children: ReactNode }) {
   return (
-    <section className="relative overflow-hidden rounded-2xl border-2 border-slate-300/80 bg-white shadow-[0_18px_50px_-18px_rgba(15,23,42,0.35),0_2px_6px_-2px_rgba(15,23,42,0.12)] ring-1 ring-slate-900/5">
+    <section className="relative overflow-hidden rounded-2xl border-2 border-slate-300/80 bg-white/75 shadow-[0_18px_50px_-18px_rgba(15,23,42,0.35),0_2px_6px_-2px_rgba(15,23,42,0.12)] ring-1 ring-slate-900/5">
       <div className="absolute inset-y-0 left-0 w-1.5" style={{ background: ACCENT }} />
       <header className="flex items-start gap-3 border-b border-slate-200 bg-gradient-to-b from-slate-50/80 to-white px-5 py-4">
         <div className="min-w-0 flex-1">
@@ -710,7 +710,7 @@ function DateField({
           {!compact && <CalendarIcon className="ml-2 h-4 w-4 text-slate-400" />}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.35)]">
+      <PopoverContent align="start" className="w-auto rounded-2xl border border-slate-200 bg-white/80 p-0 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.35)] backdrop-blur-xl">
         <div className="border-b border-slate-200 bg-gradient-to-b from-slate-50 to-white p-3">
           <Label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Digite ou selecione</Label>
           <Input
@@ -793,7 +793,7 @@ function DescriptionField({ value, onChange, placeholder }: { value: string; onC
               <span>Cmd/Ctrl + Enter para salvar</span>
             </div>
           </div>
-          <div className="flex justify-end gap-2 border-t border-slate-200 bg-white px-6 py-4">
+          <div className="flex justify-end gap-2 border-t border-slate-200 bg-white/75 px-6 py-4">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button style={{ background: "var(--gradient-warm)" }} onClick={() => { onChange(draft); setOpen(false); }}>
               <Check className="mr-2 h-4 w-4" />Salvar descrição

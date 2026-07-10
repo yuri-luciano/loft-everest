@@ -193,7 +193,7 @@ function Home() {
                   <button
                     type="button"
                     onClick={() => openGoalFromInsight(item.goalId)}
-                    className="goal-clickable group relative w-full overflow-hidden rounded-xl border border-white/70 bg-white/90 text-left shadow-[0_8px_22px_-14px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-14px_rgba(107,30,46,0.35)]"
+                    className="goal-clickable group relative w-full overflow-hidden rounded-xl border border-white/35 bg-white/80 text-left shadow-[0_8px_22px_-14px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-14px_rgba(107,30,46,0.35)]"
                   >
                     <div
                       className="pointer-events-none absolute inset-y-0 left-0 w-1.5"
@@ -295,7 +295,7 @@ function PanelCard({
   };
   return (
     <div
-      className={`group relative overflow-hidden rounded-2xl border border-white/40 bg-white/80 p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-white/70 hover:shadow-[var(--shadow-glow)] ${className}`}
+      className={`group relative overflow-hidden rounded-2xl border border-white/28 bg-white/72 p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-white/35 hover:shadow-[var(--shadow-glow)] ${className}`}
     >
       <div
         className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full opacity-25 blur-2xl transition-opacity duration-300 group-hover:opacity-50"

@@ -26,7 +26,7 @@ export function GoalAiAnalysisPanel({
       <CollapsibleTrigger asChild>
         <button
           type="button"
-          className="goal-clickable group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-white/70 bg-gradient-to-br from-white via-white to-[#f8f0f2] p-3.5 text-left shadow-[0_10px_28px_-12px_rgba(107,30,46,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-16px_rgba(107,30,46,0.4)]"
+          className="goal-clickable group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-white/35 bg-gradient-to-br from-white via-white to-[#f8f0f2] p-3.5 text-left shadow-[0_10px_28px_-12px_rgba(107,30,46,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-16px_rgba(107,30,46,0.4)]"
         >
           <div
             className="pointer-events-none absolute inset-y-0 left-0 w-1.5"
@@ -51,7 +51,7 @@ export function GoalAiAnalysisPanel({
 
       <CollapsibleContent className="mt-3">
         {!smart ? (
-          <p className="rounded-2xl border border-white/70 bg-white/90 p-4 text-sm text-muted-foreground shadow-sm">
+          <p className="rounded-2xl border border-white/35 bg-white/80 p-4 text-sm text-muted-foreground shadow-sm">
             Análise SMART ainda não disponível. Salve ou edite a meta para gerar a auditoria automática.
           </p>
         ) : (
@@ -72,7 +72,7 @@ function AiAnalysisBody({
   const score = smart.score ?? null;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/70 bg-gradient-to-br from-white via-white to-[#f8f0f2] p-4 shadow-[0_10px_28px_-12px_rgba(107,30,46,0.35)]">
+    <div className="relative overflow-hidden rounded-2xl border border-white/35 bg-gradient-to-br from-white via-white to-[#f8f0f2] p-4 shadow-[0_10px_28px_-12px_rgba(107,30,46,0.35)]">
       <div
         className="pointer-events-none absolute inset-y-0 left-0 w-1.5"
         style={{ background: "linear-gradient(to bottom, #A84A5A, #6B1E2E)" }}
@@ -103,7 +103,7 @@ function AiAnalysisBody({
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B1E2E]">
               Sugestão de melhoria
             </div>
-            <p className="mt-2 rounded-lg border border-[#6B1E2E]/30 bg-white/80 p-3 font-normal italic text-sm text-muted-foreground shadow-sm">
+            <p className="mt-2 rounded-lg border border-[#6B1E2E]/30 bg-white/72 p-3 font-normal italic text-sm text-muted-foreground shadow-sm">
               {smart.rewritten && !smart.rewritten.startsWith("Não se aplica")
                 ? smart.rewritten
                 : smart.suggestions.join(" ")}

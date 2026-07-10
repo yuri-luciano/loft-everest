@@ -481,7 +481,7 @@ export function AdminGoalsTable() {
 
   return (
     <div className="space-y-4">
-      <div className="group relative overflow-hidden rounded-2xl border border-white/40 bg-white/85 p-4 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+      <div className="group relative overflow-hidden rounded-2xl border border-white/28 bg-white/75 p-4 shadow-[var(--shadow-soft)] backdrop-blur-xl">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-1"
           style={{ background: "var(--gradient-warm)" }}
@@ -512,7 +512,7 @@ export function AdminGoalsTable() {
         </div>
       </div>
 
-      <div className="group relative overflow-hidden rounded-2xl border border-white/40 bg-white/90 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+      <div className="group relative overflow-hidden rounded-2xl border border-white/28 bg-white/80 shadow-[var(--shadow-soft)] backdrop-blur-xl">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-1"
           style={{ background: "var(--gradient-warm)" }}
@@ -520,7 +520,7 @@ export function AdminGoalsTable() {
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-orange-50/80">
+              <TableRow className="bg-orange-50/55">
                 {columns.map((c) => {
                   const values = goals.map((g) => c.accessor(g, ctx) || "");
                   return (
@@ -604,7 +604,7 @@ export function AdminGoalsTable() {
         </div>
 
         {filtered.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 bg-orange-50/40 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 bg-orange-50/28 px-4 py-3">
             <p className="text-xs text-muted-foreground">
               Mostrando {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} de{" "}
               {filtered.length} meta(s)

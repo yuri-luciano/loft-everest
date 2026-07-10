@@ -196,7 +196,7 @@ export function AuditorDashboard({
           {metrics.criterionAdherence.map((c) => (
             <div
               key={c.key}
-              className="group relative overflow-hidden rounded-2xl border border-white/60 bg-gradient-to-br from-white via-white to-orange-50/60 p-4 shadow-[var(--shadow-soft)] backdrop-blur"
+              className="group relative overflow-hidden rounded-2xl border border-white/28 bg-gradient-to-br from-white/80 via-white/75 to-orange-50/40 p-4 shadow-[var(--shadow-soft)] backdrop-blur"
             >
               <div
                 className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full opacity-30 blur-2xl"
@@ -351,7 +351,7 @@ export function AuditorDashboard({
               {operational.worstSmart.map((g, i) => (
                 <li
                   key={g.id}
-                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border/40 bg-white/80 p-3 text-sm shadow-sm"
+                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border/40 bg-white/72 p-3 text-sm shadow-sm"
                 >
                   <span className="grid h-7 w-7 place-items-center rounded-full bg-accent/10 text-xs font-bold text-accent">
                     {i + 1}
@@ -408,7 +408,7 @@ function ChartCard({
 }) {
   const bg = gradient === "warm" ? "var(--gradient-warm)" : "var(--gradient-primary)";
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-white/50 bg-white/90 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-glow)]">
+    <div className="group relative overflow-hidden rounded-2xl border border-white/35 bg-white/80 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-glow)]">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-1 opacity-90"
         style={{ background: bg }}

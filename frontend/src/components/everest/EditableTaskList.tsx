@@ -92,7 +92,7 @@ export function EditableTaskList({
           <div
             key={t.id}
             className={cn(
-              "group relative overflow-hidden rounded-2xl border border-white/70 bg-gradient-to-br from-white via-white to-orange-50/40",
+              "group relative overflow-hidden rounded-2xl border border-white/35 bg-gradient-to-br from-white via-white to-orange-50/40",
               "p-3.5 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-16px_rgba(195,83,40,0.35)]",
             )}
           >

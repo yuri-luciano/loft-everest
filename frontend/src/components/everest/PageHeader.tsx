@@ -53,7 +53,7 @@ export function StatCard({
   };
   return (
     <div
-      className="group relative overflow-hidden rounded-2xl border border-white/40 bg-white/80 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-white/70 hover:shadow-[var(--shadow-glow)]"
+      className="group relative overflow-hidden rounded-2xl border border-white/28 bg-white/72 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-white/35 hover:shadow-[var(--shadow-glow)]"
     >
       {/* top accent bar */}
       <div

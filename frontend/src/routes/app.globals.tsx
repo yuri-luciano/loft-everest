@@ -105,7 +105,7 @@ function Globals() {
                   }
                 }}
                 style={{ cursor: "pointer" }}
-                className="goal-clickable group relative overflow-hidden rounded-2xl border border-white/40 bg-white/85 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-white/70 hover:shadow-[var(--shadow-glow)]"
+                className="goal-clickable group relative overflow-hidden rounded-2xl border border-white/28 bg-white/75 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-white/35 hover:shadow-[var(--shadow-glow)]"
               >
                 <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full opacity-25 blur-2xl transition group-hover:opacity-50" style={{ background: "var(--gradient-primary)" }} />
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-1" style={{ background: "var(--gradient-primary)" }} />

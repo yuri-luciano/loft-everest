@@ -71,9 +71,9 @@
 
   --background: oklch(0.995 0.005 150);
   --foreground: oklch(0.20 0.03 200);
-  --card: oklch(1 0 0);
+  --card: oklch(1 0 0 / 0.75);
   --card-foreground: oklch(0.20 0.03 200);
-  --popover: oklch(1 0 0);
+  --popover: oklch(1 0 0 / 0.85);
   --popover-foreground: oklch(0.20 0.03 200);
   --primary: var(--everest-green);
   --primary-foreground: oklch(1 0 0);
@@ -144,6 +144,12 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.68 0.13 170);
+}
+
+@layer components {
+  .everest-glass {
+    @apply rounded-2xl border border-white/35 bg-white/72 shadow-[var(--shadow-soft)] backdrop-blur-xl;
+  }
 }
 
 @layer base {

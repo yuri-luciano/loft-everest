@@ -6,7 +6,7 @@ type Row = DivisionSummary | DepartmentSummary;
 function SummaryTable({ rows, groupLabel }: { rows: Row[]; groupLabel: string }) {
   if (rows.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-border/60 bg-white/80 p-12 text-center text-sm text-muted-foreground">
+      <div className="rounded-2xl border border-dashed border-border/60 bg-white/72 p-12 text-center text-sm text-muted-foreground">
         Execute a auditoria para ver os dados agregados.
       </div>
     );
@@ -15,10 +15,10 @@ function SummaryTable({ rows, groupLabel }: { rows: Row[]; groupLabel: string })
   const labelKey = groupLabel === "Divisão" ? "division" : "department";
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-white/60 bg-white/90 shadow-[var(--shadow-soft)]">
+    <div className="overflow-x-auto rounded-2xl border border-white/28 bg-white/80 shadow-[var(--shadow-soft)]">
       <Table>
         <TableHeader>
-          <TableRow className="bg-orange-50/80">
+          <TableRow className="bg-orange-50/55">
             <TableHead>{groupLabel}</TableHead>
             <TableHead>Total</TableHead>
             <TableHead>% SMART médio</TableHead>

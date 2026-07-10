@@ -17,7 +17,7 @@ export function AiAuditScanningModal({
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <div className="relative overflow-hidden rounded-3xl border border-white/50 bg-white/95 p-8 shadow-[0_30px_80px_-20px_rgba(195,83,40,0.45)] backdrop-blur-xl">
+        <div className="relative overflow-hidden rounded-3xl border border-white/35 bg-white/85 p-8 shadow-[0_30px_80px_-20px_rgba(195,83,40,0.45)] backdrop-blur-xl">
           <div
             className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full opacity-40 blur-3xl"
             style={{ background: "var(--gradient-warm)" }}

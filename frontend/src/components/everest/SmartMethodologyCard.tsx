@@ -37,7 +37,7 @@ const SCORE_BANDS = [
 
 export function SmartMethodologyCard() {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/40 bg-white/85 p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+    <div className="relative overflow-hidden rounded-2xl border border-white/28 bg-white/75 p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl">
       <div
         className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full opacity-30 blur-3xl"
         style={{ background: "var(--gradient-warm)" }}
@@ -78,7 +78,7 @@ export function SmartMethodologyCard() {
           {PILLARS.map(({ letter, title, desc }) => (
             <div
               key={letter}
-              className="rounded-xl border border-border/60 bg-white/90 p-3 text-center shadow-sm"
+              className="rounded-xl border border-border/60 bg-white/80 p-3 text-center shadow-sm"
             >
               <div
                 className="mx-auto mb-2 grid h-9 w-9 place-items-center rounded-lg text-sm font-black text-white"

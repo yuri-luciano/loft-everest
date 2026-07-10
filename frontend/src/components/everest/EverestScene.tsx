@@ -68,7 +68,7 @@ function Climber() {
 
 function SnowParticles() {
   const ref = useRef<THREE.Points>(null);
-  const count = 400;
+  const count = 800;
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     positions[i * 3] = (Math.random() - 0.5) * 30;

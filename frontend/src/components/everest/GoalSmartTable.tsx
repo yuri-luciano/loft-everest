@@ -89,7 +89,7 @@ export function GoalSmartTable({
             <div
               id={`goal-card-${g.id}`}
               className={cn(
-                "relative overflow-hidden rounded-2xl border border-white/60 bg-white/90 shadow-[var(--shadow-soft)]",
+                "relative overflow-hidden rounded-2xl border border-white/28 bg-white/80 shadow-[var(--shadow-soft)]",
                 g.type !== "organizacional" && "pl-0",
               )}
             >

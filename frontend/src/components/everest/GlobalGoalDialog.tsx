@@ -117,7 +117,7 @@ export function GlobalGoalDialog({
         </div>
 
         <div className="space-y-4 overflow-y-auto bg-secondary/30 px-8 py-6">
-          <div className="rounded-2xl border border-border/60 bg-white p-5 shadow-[var(--shadow-soft)]">
+          <div className="rounded-2xl border border-border/60 bg-white/75 p-5 shadow-[var(--shadow-soft)]">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
                 <Label className="mb-1.5 block">Nome da meta global *</Label>
@@ -153,7 +153,7 @@ export function GlobalGoalDialog({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-border/60 bg-white p-5 shadow-[var(--shadow-soft)]">
+          <div className="rounded-2xl border border-border/60 bg-white/75 p-5 shadow-[var(--shadow-soft)]">
             <div className="mb-3 flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
               <h4 className="text-sm font-bold">KPI (opcional)</h4>
@@ -184,7 +184,7 @@ export function GlobalGoalDialog({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-border/60 bg-white/95 px-8 py-4 backdrop-blur">
+        <div className="flex justify-end gap-2 border-t border-border/60 bg-white/85 px-8 py-4 backdrop-blur">
           <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
           <Button style={{ background: "var(--gradient-primary)" }} onClick={save}>
             <Save className="mr-2 h-4 w-4" />{existing ? "Salvar alterações" : "Criar meta global"}

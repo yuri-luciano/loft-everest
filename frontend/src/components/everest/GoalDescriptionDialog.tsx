@@ -105,14 +105,14 @@ export function GoalDescriptionDialog({
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Contexto, motivação e resultado esperado."
               className={cn(
-                "min-h-[min(52vh,420px)] resize-none rounded-2xl border-2 border-accent/45 bg-white p-5 text-base leading-relaxed shadow-sm",
+                "min-h-[min(52vh,420px)] resize-none rounded-2xl border-2 border-accent/45 bg-white/75 p-5 text-base leading-relaxed shadow-sm backdrop-blur-xl",
                 "focus-visible:border-accent focus-visible:ring-accent/25",
               )}
             />
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-accent/15 bg-white px-8 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-accent/15 bg-white/75 px-8 py-4 backdrop-blur-xl">
           <p className="text-xs text-muted-foreground">
             {readOnly ? "Somente leitura" : `${draft.length} caracteres`}
           </p>

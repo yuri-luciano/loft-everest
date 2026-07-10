@@ -285,7 +285,7 @@ function Tree() {
                     type="button"
                     onClick={() => selectGlobal(g.id)}
                     className={cn(
-                      "goal-clickable group relative flex min-h-[156px] w-full flex-col overflow-hidden rounded-2xl border-y border-r border-transparent bg-white/90 p-4 text-left transition-all duration-300",
+                      "goal-clickable group relative flex min-h-[156px] w-full flex-col overflow-hidden rounded-2xl border-y border-r border-transparent bg-white/80 p-4 text-left transition-all duration-300",
                       "shadow-[0_10px_28px_-12px_rgba(15,23,42,0.35)] backdrop-blur",
                       active
                         ? "ring-2 ring-accent/35 shadow-[0_16px_40px_-12px_rgba(195,83,40,0.45)]"
@@ -336,12 +336,12 @@ function Tree() {
 
                 <div className="relative w-[380px] shrink-0" style={{ marginTop: linkedTop }}>
                   <div
-                    className="absolute -left-2 h-4 w-4 rotate-45 border-b border-l border-accent/30 bg-white/95 shadow-sm"
+                    className="absolute -left-2 h-4 w-4 rotate-45 border-b border-l border-accent/30 bg-white/85 shadow-sm"
                     style={{ top: BALLOON_TIP_Y - 8 }}
                   />
                   <div
                     data-tree-balloon
-                    className="rounded-3xl border border-accent/25 bg-white/95 p-4 shadow-[0_24px_60px_-20px_rgba(195,83,40,0.4)] backdrop-blur-xl"
+                    className="rounded-3xl border border-accent/25 bg-white/75 p-4 shadow-[0_24px_60px_-20px_rgba(195,83,40,0.4)] backdrop-blur-xl"
                   >
                     <div className="mb-3 flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
@@ -376,7 +376,7 @@ function Tree() {
                               type="button"
                               onClick={() => selectGoal(g.id)}
                               className={cn(
-                                "goal-clickable relative flex min-h-[120px] w-full flex-col overflow-hidden rounded-2xl border-y border-r border-transparent bg-white p-3 pl-4 text-left transition",
+                                "goal-clickable relative flex min-h-[120px] w-full flex-col overflow-hidden rounded-2xl border-y border-r border-transparent bg-white/75 p-3 pl-4 text-left backdrop-blur-xl transition",
                                 "shadow-[0_10px_28px_-12px_rgba(15,23,42,0.32)]",
                                 active
                                   ? "bg-orange-50/90 ring-2 ring-accent/25 shadow-[0_14px_34px_-12px_rgba(195,83,40,0.4)]"
@@ -439,12 +439,12 @@ function Tree() {
 
                 <div className="relative w-[420px] shrink-0" style={{ marginTop: detailTop }}>
                   <div
-                    className="absolute -left-2 h-4 w-4 rotate-45 border-b border-l border-accent/30 bg-white/95 shadow-sm"
+                    className="absolute -left-2 h-4 w-4 rotate-45 border-b border-l border-accent/30 bg-white/85 shadow-sm"
                     style={{ top: BALLOON_TIP_Y - 8 }}
                   />
                   <div
                     data-tree-balloon
-                    className="relative overflow-hidden rounded-3xl border border-accent/25 bg-white/95 p-4 shadow-[0_24px_60px_-20px_rgba(195,83,40,0.4)] backdrop-blur-xl"
+                    className="relative overflow-hidden rounded-3xl border border-accent/25 bg-white/75 p-4 shadow-[0_24px_60px_-20px_rgba(195,83,40,0.4)] backdrop-blur-xl"
                   >
                     <div
                       className="pointer-events-none absolute inset-y-0 left-0 w-1.5"

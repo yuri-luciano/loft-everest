@@ -15,7 +15,7 @@ const scenes: Record<string, { url: string; tint: [string, string]; position: st
 
 export type EverestSceneKey = keyof typeof scenes;
 
-function SnowParticles({ count = 700 }: { count?: number }) {
+function SnowParticles({ count = 1400 }: { count?: number }) {
   const ref = useRef<THREE.Points>(null);
   const positions = useMemo(() => {
     const arr = new Float32Array(count * 3);

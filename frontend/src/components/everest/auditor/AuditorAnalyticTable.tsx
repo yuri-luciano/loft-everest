@@ -51,7 +51,7 @@ export function AuditorAnalyticTable({
 
   if (!results.length) {
     return (
-      <div className="rounded-2xl border border-dashed border-border/60 bg-white/80 p-12 text-center text-sm text-muted-foreground">
+      <div className="rounded-2xl border border-dashed border-border/60 bg-white/72 p-12 text-center text-sm text-muted-foreground">
         Nenhum resultado de auditoria. As metas são analisadas automaticamente ao serem criadas ou editadas.
       </div>
     );
@@ -59,7 +59,7 @@ export function AuditorAnalyticTable({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 rounded-2xl border border-white/60 bg-white/90 p-4 md:grid-cols-3 lg:grid-cols-6">
+      <div className="grid gap-3 rounded-2xl border border-white/28 bg-white/80 p-4 md:grid-cols-3 lg:grid-cols-6">
         <div className="relative md:col-span-2">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar meta..." className="pl-9" />

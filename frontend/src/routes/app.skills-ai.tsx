@@ -115,7 +115,7 @@ function SkillsAiPage() {
         />
       </div>
 
-      <div className="group relative overflow-hidden rounded-2xl border border-white/50 bg-white/90 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+      <div className="group relative overflow-hidden rounded-2xl border border-white/35 bg-white/80 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-1" style={{ background: "var(--gradient-warm)" }} />
         <div className="relative flex flex-wrap items-start gap-3">
           <div
@@ -141,7 +141,7 @@ function SkillsAiPage() {
       </div>
 
       <Tabs defaultValue="criteria" className="space-y-6">
-        <TabsList className="flex h-auto w-full flex-wrap gap-1.5 rounded-2xl border border-white/50 bg-white/85 p-1.5 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+        <TabsList className="flex h-auto w-full flex-wrap gap-1.5 rounded-2xl border border-white/35 bg-white/75 p-1.5 shadow-[var(--shadow-soft)] backdrop-blur-xl">
           {(
             [
               ["criteria", "Critérios SMART", Target],
@@ -155,7 +155,7 @@ function SkillsAiPage() {
             <TabsTrigger
               key={value}
               value={value}
-              className="flex-1 gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 transition hover:bg-orange-50/80 hover:text-accent data-[state=active]:bg-[linear-gradient(135deg,#c35328_0%,#fd7e49_100%)] data-[state=active]:text-white data-[state=active]:shadow-md"
+              className="flex-1 gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 transition hover:bg-orange-50/55 hover:text-accent data-[state=active]:bg-[linear-gradient(135deg,#c35328_0%,#fd7e49_100%)] data-[state=active]:text-white data-[state=active]:shadow-md"
             >
               <Icon className="h-4 w-4 shrink-0" />
               <span className="hidden sm:inline">{label}</span>
@@ -263,7 +263,7 @@ function SkillsAiPage() {
           <SectionCard title="Faixas de criticidade" icon={<Target className="h-4 w-4" />}>
             <div className="space-y-4">
               {draft.criticityBands.map((band, i) => (
-                <div key={band.label} className="grid gap-3 rounded-xl border border-border/50 bg-white/80 p-4 md:grid-cols-3">
+                <div key={band.label} className="grid gap-3 rounded-xl border border-border/50 bg-white/72 p-4 md:grid-cols-3">
                   <Field label="Mínimo %">
                     <Input
                       type="number"
@@ -522,7 +522,7 @@ function SectionCard({
   accent?: string;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-white/50 bg-white/90 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+    <div className="group relative overflow-hidden rounded-2xl border border-white/35 bg-white/80 p-5 shadow-[var(--shadow-soft)] backdrop-blur-xl">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-1"
         style={{

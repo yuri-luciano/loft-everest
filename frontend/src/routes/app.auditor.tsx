@@ -78,7 +78,7 @@ function AuditorPage() {
         subtitle="Auditor Estratégico de Metas SMART com IA generativa (Gemini)."
       />
 
-      <div className="mb-6 rounded-2xl border border-white/50 bg-white/85 p-5 shadow-[var(--shadow-soft)] backdrop-blur">
+      <div className="mb-6 rounded-2xl border border-white/35 bg-white/75 p-5 shadow-[var(--shadow-soft)] backdrop-blur">
         <div className="flex items-start gap-4">
           <div
             className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-md"
@@ -133,7 +133,7 @@ function AuditorPage() {
       </div>
 
         <Tabs defaultValue="dashboard" className="space-y-6">
-          <TabsList className="flex h-auto w-full flex-wrap gap-1.5 rounded-2xl border border-white/50 bg-white/85 p-1.5 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+          <TabsList className="flex h-auto w-full flex-wrap gap-1.5 rounded-2xl border border-white/35 bg-white/75 p-1.5 shadow-[var(--shadow-soft)] backdrop-blur-xl">
             {(
               [
                 ["dashboard", "Dashboard"],
@@ -145,7 +145,7 @@ function AuditorPage() {
               <TabsTrigger
                 key={value}
                 value={value}
-                className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 transition hover:bg-orange-50/80 hover:text-accent data-[state=active]:bg-[linear-gradient(135deg,#c35328_0%,#fd7e49_100%)] data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:hover:text-white"
+                className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 transition hover:bg-orange-50/55 hover:text-accent data-[state=active]:bg-[linear-gradient(135deg,#c35328_0%,#fd7e49_100%)] data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:hover:text-white"
               >
                 {label}
               </TabsTrigger>

@@ -103,7 +103,7 @@ export function AppShell() {
     <div className="relative flex min-h-screen w-full text-foreground">
       <EverestBackdrop scene={scene} overlay="dark" fixed />
 
-      <aside className="sticky top-0 z-10 hidden h-screen w-72 shrink-0 flex-col border-r border-white/10 bg-[#0b1728]/70 px-4 py-6 backdrop-blur-xl md:flex">
+      <aside className="sticky top-0 z-10 hidden h-screen w-72 shrink-0 flex-col border-r border-white/10 bg-[#0b1728]/58 px-4 py-6 backdrop-blur-xl md:flex">
         <Link to="/app" className="mb-8 flex items-center gap-3 px-2">
           <img src={loftLogo.url} alt="Loft" className="h-11 w-11 object-contain" />
           <div>
