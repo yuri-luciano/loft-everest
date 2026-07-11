@@ -1,11 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import type { GoalAuditResult } from "@/lib/everest/auditor/types";
 import type { Goal } from "@/lib/everest/types";
 import { useProfile } from "@/lib/everest/storage";
+import { sortGoalsNewestFirst } from "@/lib/everest/goal-ids";
 import { GoalSmartTable } from "@/components/everest/GoalSmartTable";
+
+const PAGE_SIZE = 10;
 
 export function AuditorAnalyticTable({
   results,
@@ -21,6 +25,7 @@ export function AuditorAnalyticTable({
   const [globalMeta, setGlobalMeta] = useState("all");
   const [smartFilter, setSmartFilter] = useState("all");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
 
   const divisions = useMemo(() => [...new Set(results.map((r) => r.division))], [results]);
   const departments = useMemo(() => [...new Set(results.map((r) => r.department))], [results]);
@@ -29,7 +34,7 @@ export function AuditorAnalyticTable({
   const goalsById = useMemo(() => new Map(goals.map((g) => [g.id, g])), [goals]);
 
   const filteredGoals = useMemo(() => {
-    return results
+    const list = results
       .filter((r) => {
         if (q && !r.goalName.toLowerCase().includes(q.toLowerCase())) return false;
         if (division !== "all" && r.division !== division) return false;
@@ -47,7 +52,24 @@ export function AuditorAnalyticTable({
       })
       .map((r) => goalsById.get(r.goalId))
       .filter((g): g is Goal => Boolean(g));
+
+    return sortGoalsNewestFirst(list);
   }, [results, goalsById, q, division, department, criticity, globalMeta, smartFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredGoals.length / PAGE_SIZE));
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, division, department, criticity, globalMeta, smartFilter]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const paginatedGoals = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredGoals.slice(start, start + PAGE_SIZE);
+  }, [filteredGoals, page]);
 
   if (!results.length) {
     return (
@@ -110,10 +132,57 @@ export function AuditorAnalyticTable({
       </div>
 
       <GoalSmartTable
-        goals={filteredGoals}
+        goals={paginatedGoals}
+        hideKpiArea
         currentUserEmail={profile?.email}
         emptyMessage="Nenhuma meta corresponde aos filtros."
       />
+
+      {filteredGoals.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/28 bg-white/80 px-4 py-3 shadow-[var(--shadow-soft)] backdrop-blur-xl">
+          <p className="text-xs text-muted-foreground">
+            Mostrando {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredGoals.length)} de{" "}
+            {filteredGoals.length} meta(s)
+          </p>
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page <= 1}
+              className="border-accent/30 text-accent hover:bg-accent/10"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="mr-1 h-4 w-4" />
+              Anterior
+            </Button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              <Button
+                key={p}
+                size="sm"
+                variant={p === page ? "default" : "outline"}
+                className={
+                  p === page
+                    ? "min-w-9 border-accent bg-accent text-white hover:bg-accent/90"
+                    : "min-w-9 border-accent/30 text-accent hover:bg-accent/10"
+                }
+                onClick={() => setPage(p)}
+              >
+                {p}
+              </Button>
+            ))}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page >= totalPages}
+              className="border-accent/30 text-accent hover:bg-accent/10"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Próxima
+              <ChevronRight className="ml-1 h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

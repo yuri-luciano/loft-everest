@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Globe2, PlusCircle, Pencil, Trash2, Target, Users, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { Goal } from "@/lib/everest/types";
+import { GoalCardMetaRow } from "@/components/everest/GoalCardMetaRow";
 
 export const Route = createFileRoute("/app/globals")({
   component: Globals,
@@ -113,10 +114,10 @@ function Globals() {
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                     <div className="min-w-0">
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-primary">{g.category} · {g.cycle}</div>
-                      <code className="mt-1 inline-block rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">{g.id}</code>
                       <div className="mt-1 text-lg font-bold leading-snug text-balance">
                         {g.name}
                       </div>
+                      <GoalCardMetaRow goal={g} className="mt-0.5" />
                       <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{g.description || "Sem descrição estratégica."}</p>
                     </div>
                     <div className="flex shrink-0 gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>

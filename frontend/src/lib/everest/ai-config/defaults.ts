@@ -15,6 +15,12 @@ export const DEFAULT_AI_CONFIG: AiAuditorConfig = {
       naoRule: '"Não" se vaga, genérica ou rotina sem fim claro.',
       userGuide:
         "Deixe claro o quê será feito, para quem e em qual escopo — evite termos vagos como “melhorar” ou “otimizar” sem contexto.",
+      userGuideVariants: [
+        "Deixe claro o quê será feito, para quem e em qual escopo — evite termos vagos como “melhorar” ou “otimizar” sem contexto.",
+        "Descreva a ação com verbo, objeto e contexto: quem faz, o quê entrega e onde isso se aplica.",
+        "Especifique o escopo da meta — evite frases genéricas e deixe explícito o resultado esperado.",
+        "Detalhe o que será realizado, para qual público ou área, sem ambiguidade sobre o entregável.",
+      ],
     },
     {
       key: "M",
@@ -24,6 +30,12 @@ export const DEFAULT_AI_CONFIG: AiAuditorConfig = {
       naoRule: '"Não" se sem número, indicador ou alvo objetivo.',
       userGuide:
         "Defina um KPI, número-alvo ou entregas concretas que permitam acompanhar o progresso (ex.: %, quantidade, prazo de entrega).",
+      userGuideVariants: [
+        "Defina um KPI, número-alvo ou entregas concretas que permitam acompanhar o progresso (ex.: %, quantidade, prazo de entrega).",
+        "Estabeleça indicadores quantificáveis — meta numérica, percentual ou entregas verificáveis — para medir o avanço ao longo do ciclo.",
+        "Indique como o resultado será medido: métrica objetiva, volume esperado ou marcos de entrega que comprovem progresso.",
+        "Inclua formas claras de mensuração, como KPI, baseline/alvo ou checklist de entregas, para saber se a meta avançou.",
+      ],
     },
     {
       key: "A",
@@ -34,6 +46,12 @@ export const DEFAULT_AI_CONFIG: AiAuditorConfig = {
         '"Não" se: extrapola senioridade, promete resultado global sem controle, ou tasks vazias/vagas.',
       userGuide:
         "Garanta que a meta é desafiadora, mas possível: detalhe o plano de ações (tasks), recursos e o nível de esforço realista.",
+      userGuideVariants: [
+        "Garanta que a meta é desafiadora, mas possível: detalhe o plano de ações (tasks), recursos e o nível de esforço realista.",
+        "Revise se a meta cabe no seu escopo e senioridade: liste tasks, apoios necessários e esforço compatível com o prazo.",
+        "Torne o plano executável — ações concretas, recursos disponíveis e metas intermediárias dentro do que é viável.",
+        "Confirme que dá para cumprir no ciclo: detalhe passos, dependências e capacidade real de entrega.",
+      ],
     },
     {
       key: "R",
@@ -43,6 +61,12 @@ export const DEFAULT_AI_CONFIG: AiAuditorConfig = {
       naoRule: '"Não" se órfã, operacional sem impacto estratégico, ou treinamento sem aplicação.',
       userGuide:
         "Conecte a meta a uma meta global da organização e explique o impacto esperado no resultado estratégico.",
+      userGuideVariants: [
+        "Conecte a meta a uma meta global da organização e explique o impacto esperado no resultado estratégico.",
+        "Vincule a meta a uma prioridade global e descreva como ela move o resultado da companhia.",
+        "Mostre o nexo causal com uma meta global: qual impacto direto, habilitador ou de eficiência ela gera.",
+        "Explique por que esta meta importa para a estratégia — qual meta global ela sustenta e qual efeito produz.",
+      ],
     },
     {
       key: "T",
@@ -51,6 +75,12 @@ export const DEFAULT_AI_CONFIG: AiAuditorConfig = {
       naoRule: '"Não" se sem horizonte de término.',
       userGuide:
         "Informe um prazo final claro (e, se possível, marcos intermediários) para início e conclusão da meta.",
+      userGuideVariants: [
+        "Informe um prazo final claro (e, se possível, marcos intermediários) para início e conclusão da meta.",
+        "Defina quando a meta começa e termina — deadline explícito e checkpoints ao longo do caminho.",
+        "Estabeleça um horizonte de entrega: data final e, se fizer sentido, etapas com prazos parciais.",
+        "Inclua prazo de conclusão e marcos temporais para acompanhar se a execução está no ritmo esperado.",
+      ],
     },
   ],
   pointsPerCriterion: 20,

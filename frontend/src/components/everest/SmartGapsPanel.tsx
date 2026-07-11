@@ -1,8 +1,32 @@
 import type { Goal } from "@/lib/everest/types";
 import { getAiConfig } from "@/lib/everest/ai-config/storage";
 import { DEFAULT_AI_CONFIG } from "@/lib/everest/ai-config/defaults";
-import type { SmartLetter } from "@/lib/everest/ai-config/types";
+import type { AiCriterionRule, SmartLetter } from "@/lib/everest/ai-config/types";
 import { cn } from "@/lib/utils";
+
+function hashSeed(seed: string): number {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
+function pickVariant(options: string[], goalId: string, letter: SmartLetter, field: string): string {
+  if (!options.length) return "";
+  if (options.length === 1) return options[0]!;
+  const index = hashSeed(`${goalId}:${letter}:${field}`) % options.length;
+  return options[index]!;
+}
+
+function guideVariants(criterion: AiCriterionRule): string[] {
+  if (criterion.userGuideVariants?.length) return criterion.userGuideVariants;
+  return [criterion.userGuide];
+}
+
+function criterionLabel(criterion: AiCriterionRule): string {
+  return criterion.title.replace(/\(.*\)/, "").trim();
+}
 
 export function getSmartGapGuide(): Record<SmartLetter, { title: string; howTo: string }> {
   const config = getAiConfig();
@@ -38,14 +62,18 @@ export function smartLetterFails(goal: Goal, letter: "S" | "M" | "A" | "R" | "T"
 
 export function getSmartGaps(goal: Goal): SmartGap[] {
   if (!goal.smart || (goal.smart.score ?? 100) >= 100) return [];
-  const guide = getSmartGapGuide();
+  const config = getAiConfig();
+
   return (["S", "M", "A", "R", "T"] as const)
     .filter((letter) => smartLetterFails(goal, letter))
-    .map((letter) => ({
-      letter,
-      title: guide[letter].title,
-      howTo: guide[letter].howTo,
-    }));
+    .map((letter) => {
+      const criterion = config.criteria.find((c) => c.key === letter)!;
+      return {
+        letter,
+        title: criterionLabel(criterion),
+        howTo: pickVariant(guideVariants(criterion), goal.id, letter, "guide"),
+      };
+    });
 }
 
 export function SmartGapsPanel({

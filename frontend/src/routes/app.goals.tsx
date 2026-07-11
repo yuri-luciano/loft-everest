@@ -124,6 +124,7 @@ function GoalsList() {
       ) : (
         <GoalSmartTable
           goals={filtered}
+          hideKpiArea
           currentUserEmail={profile?.email}
           onEdit={setEditingGoal}
           onDuplicate={(g) => void duplicate(g)}

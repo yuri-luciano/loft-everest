@@ -21,6 +21,37 @@ export function getGoalClassificationLabel(goal: Pick<Goal, "type" | "goalKind">
   return "Numérica";
 }
 
+export function isNumericGoal(goal: Pick<Goal, "type" | "goalKind">): boolean {
+  return goal.type !== "organizacional" && goal.goalKind !== "projeto";
+}
+
+export type GoalClassificationTone = "global" | "numerica" | "projeto";
+
+export function getGoalClassificationTone(goal: Pick<Goal, "type" | "goalKind">): GoalClassificationTone {
+  if (goal.type === "organizacional") return "global";
+  if (goal.goalKind === "projeto") return "projeto";
+  return "numerica";
+}
+
+const CLASSIFICATION_TONE_CLASSES: Record<GoalClassificationTone, string> = {
+  global: "border-emerald-900/35 bg-emerald-950/10 text-emerald-950",
+  numerica: "border-red-900/35 bg-red-950/10 text-red-950",
+  projeto: "border-[#fd7e49]/40 bg-[#fd7e49]/10 text-[#c35328]",
+};
+
+export function getGoalClassificationBadgeClass(goal: Pick<Goal, "type" | "goalKind">): string {
+  return CLASSIFICATION_TONE_CLASSES[getGoalClassificationTone(goal)];
+}
+
+export function goalCreatedAtTimestamp(goal: Pick<Goal, "createdAt" | "updatedAt">): number {
+  const iso = goal.createdAt || goal.updatedAt;
+  return iso ? new Date(iso).getTime() : 0;
+}
+
+export function sortGoalsNewestFirst<T extends Pick<Goal, "createdAt" | "updatedAt">>(goals: T[]): T[] {
+  return [...goals].sort((a, b) => goalCreatedAtTimestamp(b) - goalCreatedAtTimestamp(a));
+}
+
 export function isStructuredGoalId(id: string, prefix: GoalIdPrefix): boolean {
   return PREFIX_PATTERN[prefix].test(id);
 }

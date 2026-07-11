@@ -13,7 +13,19 @@ function readConfig(): AiAuditorConfig {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_AI_CONFIG;
     const parsed = JSON.parse(raw) as AiAuditorConfig;
-    cache = { ...DEFAULT_AI_CONFIG, ...parsed, criteria: parsed.criteria ?? DEFAULT_AI_CONFIG.criteria };
+    cache = {
+      ...DEFAULT_AI_CONFIG,
+      ...parsed,
+      criteria: DEFAULT_AI_CONFIG.criteria.map((def) => {
+        const saved = parsed.criteria?.find((c) => c.key === def.key);
+        if (!saved) return def;
+        return {
+          ...def,
+          ...saved,
+          userGuideVariants: saved.userGuideVariants?.length ? saved.userGuideVariants : def.userGuideVariants,
+        };
+      }),
+    };
     return cache;
   } catch {
     return DEFAULT_AI_CONFIG;

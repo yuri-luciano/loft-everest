@@ -10,11 +10,13 @@ import { NewGoalDialog } from "@/components/everest/NewGoalDialog";
 import { EditableTaskList } from "@/components/everest/EditableTaskList";
 import { GoalDescriptionCard } from "@/components/everest/GoalDescriptionCard";
 import { GoalAiAnalysisPanel } from "@/components/everest/GoalAiAnalysisPanel";
+import { GoalCardMetaRow } from "@/components/everest/GoalCardMetaRow";
+import { GoalIndicatorCard } from "@/components/everest/GoalIndicatorCard";
+import { isNumericGoal } from "@/lib/everest/goal-ids";
 import type { Goal } from "@/lib/everest/types";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
-  Calendar,
   ChevronRight,
   Globe2,
   Link2,
@@ -31,24 +33,8 @@ export const Route = createFileRoute("/app/tree")({
   component: Tree,
 });
 
-const STATUS_LABELS: Record<string, string> = {
-  rascunho: "Rascunho",
-  enviada: "Aguardando aprovação",
-  aprovada: "Aprovada",
-  em_andamento: "Em andamento",
-  em_risco: "Em risco",
-  concluida: "Concluída",
-  reprovada: "Reprovada",
-  devolvida: "Devolvida",
-};
-
 /** Vertical center of the connector tip inside a balloon panel. */
 const BALLOON_TIP_Y = 70;
-
-function formatDeadline(deadline?: string) {
-  if (!deadline) return "Sem prazo";
-  return new Date(deadline).toLocaleDateString("pt-BR");
-}
 
 function StylishConnector() {
   return (
@@ -137,6 +123,12 @@ function Tree() {
   const childrenOf = useCallback(
     (id: string) => goals.filter((g) => g.parentGoalId === id && g.type !== "organizacional"),
     [goals],
+  );
+
+  const isGoalOwner = useCallback(
+    (goal: Goal) =>
+      Boolean(profile?.email && goal.ownerEmail.toLowerCase() === profile.email.toLowerCase()),
+    [profile],
   );
 
   const selectedGlobal = globals.find((g) => g.id === selectedGlobalId) ?? null;
@@ -305,7 +297,10 @@ function Tree() {
                       </div>
                       <ChevronRight className={cn("h-4 w-4 text-accent transition", active && "translate-x-0.5")} />
                     </div>
-                    <div className="flex-1 pl-1 text-sm font-bold leading-snug break-words">{g.name}</div>
+                    <div className="flex-1 pl-1">
+                      <div className="text-sm font-bold leading-snug break-words">{g.name}</div>
+                      <GoalCardMetaRow goal={g} className="mt-0.5" />
+                    </div>
                     <div className="mt-3 space-y-2 pl-1">
                       <div className="flex justify-between text-[10px] text-muted-foreground">
                         <span>Progresso</span>
@@ -313,13 +308,16 @@ function Tree() {
                       </div>
                       <Progress value={progress} className="h-1.5 [&>div]:bg-primary" />
                       <div className="flex flex-wrap gap-1.5">
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px]",
+                            linked > 0 &&
+                              "border-emerald-900/40 bg-emerald-950/12 font-semibold text-emerald-950",
+                          )}
+                        >
                           <Target className="mr-1 h-3 w-3" />
                           {linked} ligada(s)
-                        </Badge>
-                        <Badge variant="outline" className="text-[10px]">
-                          <Calendar className="mr-1 h-3 w-3" />
-                          {formatDeadline(g.deadline)}
                         </Badge>
                       </div>
                     </div>
@@ -390,14 +388,7 @@ function Tree() {
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0 flex-1">
                                   <div className="text-sm font-semibold leading-snug break-words">{g.name}</div>
-                                  <div className="mt-1 flex flex-wrap gap-1">
-                                    <Badge variant="outline" className="text-[10px]">
-                                      {STATUS_LABELS[g.status] ?? g.status}
-                                    </Badge>
-                                    <Badge variant="outline" className="text-[10px]">
-                                      SMART {g.smart?.score ?? "?"}
-                                    </Badge>
-                                  </div>
+                                  <GoalCardMetaRow goal={g} className="mt-0.5" isOwner={isGoalOwner(g)} />
                                 </div>
                                 <ChevronRight
                                   className={cn("mt-0.5 h-4 w-4 shrink-0 text-accent", active && "translate-x-0.5")}
@@ -414,11 +405,11 @@ function Tree() {
                                     <User className="h-3 w-3" /> {g.ownerName}
                                   </span>
                                   <span className="inline-flex items-center gap-1">
-                                    <Calendar className="h-3 w-3" /> {formatDeadline(g.deadline)}
-                                  </span>
-                                  <span className="inline-flex items-center gap-1">
                                     <ListChecks className="h-3 w-3" /> {g.tasks?.length ?? 0} tasks
                                   </span>
+                                  <Badge variant="outline" className="text-[10px]">
+                                    SMART {g.smart?.score ?? "?"}
+                                  </Badge>
                                 </div>
                               </div>
                             </button>
@@ -454,6 +445,7 @@ function Tree() {
                       <div className="min-w-0 flex-1">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-accent">Detalhe da meta</div>
                         <div className="mt-0.5 text-sm font-bold leading-snug break-words">{selectedGoal.name}</div>
+                        <GoalCardMetaRow goal={selectedGoal} className="mt-0.5" isOwner={isGoalOwner(selectedGoal)} />
                       </div>
                       <div className="flex shrink-0 gap-1">
                         {profile?.email &&
@@ -475,12 +467,6 @@ function Tree() {
                     </div>
 
                     <div className="relative mb-3 flex flex-wrap gap-1.5 pl-1">
-                      <Badge variant="outline" className="text-[10px]">
-                        {STATUS_LABELS[selectedGoal.status] ?? selectedGoal.status}
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px]">
-                        Prazo: {formatDeadline(selectedGoal.deadline)}
-                      </Badge>
                       <Badge variant="outline" className="text-[10px]">
                         SMART {selectedGoal.smart?.score ?? "?"}
                       </Badge>
@@ -519,6 +505,15 @@ function Tree() {
                         }
                       />
                     </div>
+
+                    {isNumericGoal(selectedGoal) && (
+                      <div className="relative mt-3 pl-1">
+                        <GoalIndicatorCard
+                          goal={selectedGoal}
+                          readOnly={!isGoalOwner(selectedGoal)}
+                        />
+                      </div>
+                    )}
 
                     {selectedGoal.type !== "organizacional" && (
                       <div className="relative mt-3 pl-1">

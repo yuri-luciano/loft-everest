@@ -6,7 +6,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { ChevronDown, Pencil, Copy, Trash2, Calendar } from "lucide-react";
+import { ChevronDown, Pencil, Copy, Trash2 } from "lucide-react";
 import type { Goal } from "@/lib/everest/types";
 import { calculateProgress } from "@/lib/everest/smart";
 import { Progress } from "@/components/ui/progress";
@@ -15,27 +15,14 @@ import { SmartIndicatorsCluster } from "@/components/everest/SmartIndicatorsClus
 import { EditableTaskList } from "@/components/everest/EditableTaskList";
 import { GoalDescriptionCard } from "@/components/everest/GoalDescriptionCard";
 import { GoalAiAnalysisPanel } from "@/components/everest/GoalAiAnalysisPanel";
-
-const STATUS_LABELS: Record<string, string> = {
-  rascunho: "Rascunho",
-  enviada: "Aguardando aprovação",
-  aprovada: "Aprovada",
-  em_andamento: "Em andamento",
-  em_risco: "Em risco",
-  concluida: "Concluída",
-  reprovada: "Reprovada",
-  devolvida: "Devolvida",
-};
+import { GoalCardMetaRow } from "@/components/everest/GoalCardMetaRow";
+import { GoalIndicatorCard } from "@/components/everest/GoalIndicatorCard";
+import { isNumericGoal } from "@/lib/everest/goal-ids";
 
 function smartVerdict(goal: Goal, letter: "S" | "M" | "A" | "R" | "T"): boolean {
   const v = goal.smart?.verdicts?.[letter];
   if (v) return v === "Sim";
   return (goal.smart?.scores?.[letter] ?? 0) >= 100;
-}
-
-function formatDeadline(deadline?: string) {
-  if (!deadline) return "Sem prazo";
-  return new Date(deadline).toLocaleDateString("pt-BR");
 }
 
 export function GoalSmartTable({
@@ -49,6 +36,7 @@ export function GoalSmartTable({
   openGoalId,
   onOpenGoalIdChange,
   glassWhenExpanded = false,
+  hideKpiArea = false,
 }: {
   goals: Goal[];
   compact?: boolean;
@@ -62,6 +50,8 @@ export function GoalSmartTable({
   onOpenGoalIdChange?: (id: string | null) => void;
   /** Subtle glass on expanded card (home priority panel). */
   glassWhenExpanded?: boolean;
+  /** Hide KPI · area preview line under meta row (Minhas metas). */
+  hideKpiArea?: boolean;
 }) {
   const [internalOpenId, setInternalOpenId] = useState<string | null>(null);
   const openId = openGoalId !== undefined ? openGoalId : internalOpenId;
@@ -119,22 +109,18 @@ export function GoalSmartTable({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold">{g.name}</span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {STATUS_LABELS[g.status] ?? g.status}
-                      </Badge>
                       {!compact && (
                         <Badge variant="outline" className="text-[10px]">
                           • {(g.tasks?.length ?? 0)} ações
                         </Badge>
                       )}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      {!compact && <span>{g.kpi || "Sem KPI"} · {g.area}</span>}
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="h-3 w-3" />
-                        {formatDeadline(g.deadline)}
-                      </span>
-                    </div>
+                    <GoalCardMetaRow goal={g} className="mt-1" isOwner={isOwner} />
+                    {!compact && !hideKpiArea && (
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {g.kpi || "Sem KPI"} · {g.area}
+                      </div>
+                    )}
                     <div className={cn("w-full min-w-[140px]", compact ? "mt-2" : "mt-3")}>
                       <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
                         <span>Progresso da meta</span>
@@ -180,6 +166,12 @@ export function GoalSmartTable({
                   {(g.tasks?.length ?? 0) > 0 && (
                     <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                       <EditableTaskList goal={g} readOnly={!isOwner} />
+                    </div>
+                  )}
+
+                  {isNumericGoal(g) && (
+                    <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <GoalIndicatorCard goal={g} readOnly={!isOwner} />
                     </div>
                   )}
 

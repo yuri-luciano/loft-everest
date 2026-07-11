@@ -9,7 +9,12 @@ import {
   newId,
 } from "@/lib/everest/storage";
 import { calculateProgress, calculateRisk } from "@/lib/everest/smart";
-import { getGoalClassificationLabel } from "@/lib/everest/goal-ids";
+import {
+  getGoalClassificationBadgeClass,
+  getGoalClassificationLabel,
+  sortGoalsNewestFirst,
+} from "@/lib/everest/goal-ids";
+import { cn } from "@/lib/utils";
 import { MIN_GOAL_TASKS, TASK_LABELS } from "@/lib/everest/tasks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -223,7 +228,9 @@ export function AdminGoalsTable() {
         width: "min-w-[110px]",
         accessor: (g) => g.id,
         render: (g) => (
-          <code className="rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent">{g.id}</code>
+          <code className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", getGoalClassificationBadgeClass(g))}>
+            {g.id}
+          </code>
         ),
       },
       {
@@ -234,16 +241,7 @@ export function AdminGoalsTable() {
         render: (g) => {
           const label = getGoalClassificationLabel(g);
           return (
-            <Badge
-              variant="outline"
-              className={
-                label === "Global"
-                  ? "border-accent/40 bg-accent/10 text-accent"
-                  : label === "Projeto"
-                    ? "border-[#fd7e49]/40 bg-[#fd7e49]/10 text-[#c35328]"
-                    : "border-orange-300/60 bg-orange-50 text-orange-700"
-              }
-            >
+            <Badge variant="outline" className={getGoalClassificationBadgeClass(g)}>
               {label}
             </Badge>
           );
@@ -424,7 +422,7 @@ export function AdminGoalsTable() {
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
-    return goals.filter((g) => {
+    const list = goals.filter((g) => {
       if (q && !g.name.toLowerCase().includes(q.toLowerCase())) return false;
       for (const c of columns) {
         const sel = filters[c.key];
@@ -435,6 +433,7 @@ export function AdminGoalsTable() {
       }
       return true;
     });
+    return sortGoalsNewestFirst(list);
   }, [goals, filters, columns, ctx, q]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));

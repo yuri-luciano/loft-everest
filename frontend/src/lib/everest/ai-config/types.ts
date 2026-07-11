@@ -8,6 +8,8 @@ export interface AiCriterionRule {
   simRule: string;
   naoRule: string;
   userGuide: string;
+  /** Alternate phrasings shown in SMART gap cards (same meaning, varied wording). */
+  userGuideVariants?: string[];
 }
 
 export interface AiImpactTypeRule {
