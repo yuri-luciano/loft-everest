@@ -21,13 +21,13 @@ function Landing() {
 
       {/* Top nav */}
       <nav className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-6 py-6">
-        <div className="flex items-center gap-3">
+        <Link to="/" className="flex items-center gap-3 transition-opacity hover:opacity-90">
           <img src={loftLogo.url} alt="Loft" className="h-11 w-11 object-contain" />
           <div>
             <div className="text-base font-bold tracking-tight">Loft Everest</div>
             <div className="text-[11px] uppercase tracking-[0.2em] text-white/60">Performance</div>
           </div>
-        </div>
+        </Link>
         <div className="hidden gap-6 text-sm text-white/70 md:flex">
           <span>Metas SMART</span>
           <span>PDI</span>
@@ -74,12 +74,6 @@ function Landing() {
               {hasProfile ? "Continuar escalada" : "Começar agora"}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
-            <Link
-              to="/app/auditor"
-              className="rounded-full border border-white/20 bg-white/5 px-6 py-3 text-sm font-medium backdrop-blur transition hover:bg-white/10"
-            >
-              Ver auditor de metas
-            </Link>
           </div>
         </div>
 
@@ -98,8 +92,8 @@ function Landing() {
             },
             {
               icon: Sparkles,
-              title: "Pronto para IA",
-              desc: "Preparado para integração futura com Gemini para insights.",
+              title: "Análises com IA",
+              desc: "Integrado com o Gemini para Insights inteligentes.",
             },
           ].map((f) => (
             <div

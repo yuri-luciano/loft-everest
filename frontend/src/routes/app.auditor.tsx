@@ -16,7 +16,8 @@ import type { GoalAuditResult } from "@/lib/everest/auditor/types";
 import { AuditorDashboard } from "@/components/everest/auditor/AuditorDashboard";
 import { AuditorDivisionTable, AuditorDepartmentTable } from "@/components/everest/auditor/AuditorSummaryTables";
 import { AuditorAnalyticTable } from "@/components/everest/auditor/AuditorAnalyticTable";
-import { BrainCircuit, Clock } from "lucide-react";
+import { GeminiLogo } from "@/components/everest/GeminiLogo";
+import { Clock } from "lucide-react";
 
 export const Route = createFileRoute("/app/auditor")({
   component: AuditorPage,
@@ -46,8 +47,6 @@ function AuditorPage() {
     [goals],
   );
 
-  const auditableIds = useMemo(() => new Set(auditableGoals.map((g) => g.id)), [auditableGoals]);
-
   const results = useMemo(() => {
     const sessionResults = auditSession?.results ?? [];
     const byGoalId = new Map<string, GoalAuditResult>();
@@ -75,16 +74,13 @@ function AuditorPage() {
     <div>
       <PageHeader
         title="Auditor de Metas"
-        subtitle="Auditor Estratégico de Metas SMART com IA generativa (Gemini)."
+        subtitle="Auditor Estratégico de Metas SMART com IA generativa."
       />
 
       <div className="mb-6 rounded-2xl border border-white/35 bg-white/75 p-5 shadow-[var(--shadow-soft)] backdrop-blur">
         <div className="flex items-start gap-4">
-          <div
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-md"
-            style={{ background: "var(--gradient-warm)" }}
-          >
-            <BrainCircuit className="h-6 w-6" />
+          <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1 shadow-md ring-1 ring-black/5">
+            <GeminiLogo />
           </div>
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -97,9 +93,7 @@ function AuditorPage() {
                       : "border-amber-500/40 bg-amber-500/10 text-amber-700"
                   }
                 >
-                  {geminiStatus.configured
-                    ? `Gemini ativo · ${geminiStatus.model}`
-                    : "Modo offline · motor de regras"}
+                  {geminiStatus.configured ? "Gemini ativo" : "Modo offline · motor de regras"}
                 </Badge>
               )}
               {lastUpdatedAt && (
@@ -113,7 +107,7 @@ function AuditorPage() {
               A auditoria é executada automaticamente sempre que uma meta é criada ou editada. Os indicadores desta
               página e das demais áreas do sistema são atualizados na hora, sem necessidade de ação manual.
               {geminiStatus?.configured ? (
-                <> As análises usam o modelo <strong>{geminiStatus.model}</strong>.</>
+                <> As análises são realizadas pelo Gemini.</>
               ) : (
                 <>
                   {" "}Configure <code className="rounded bg-secondary px-1 text-xs">GEMINI_API_KEY</code> em{" "}
@@ -124,9 +118,6 @@ function AuditorPage() {
             <p className="mt-2 text-xs text-muted-foreground/90">
               As análises são realizadas por inteligência artificial e podem conter imprecisões ou erros. Em caso de
               dúvida, consulte diretamente as metas registradas no sistema.
-            </p>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {results.length} meta(s) auditada(s) · {auditableIds.size} meta(s) elegíveis no ciclo
             </p>
           </div>
         </div>

@@ -48,6 +48,7 @@ export function GoalSmartTable({
   emptyMessage = "Nenhuma meta para exibir.",
   openGoalId,
   onOpenGoalIdChange,
+  glassWhenExpanded = false,
 }: {
   goals: Goal[];
   compact?: boolean;
@@ -59,6 +60,8 @@ export function GoalSmartTable({
   /** Controlled expanded goal id (e.g. from home suggestions). */
   openGoalId?: string | null;
   onOpenGoalIdChange?: (id: string | null) => void;
+  /** Subtle glass on expanded card (home priority panel). */
+  glassWhenExpanded?: boolean;
 }) {
   const [internalOpenId, setInternalOpenId] = useState<string | null>(null);
   const openId = openGoalId !== undefined ? openGoalId : internalOpenId;
@@ -83,13 +86,15 @@ export function GoalSmartTable({
           currentUserEmail && g.ownerEmail.toLowerCase() === currentUserEmail.toLowerCase(),
         );
         const canEdit = Boolean(onEdit && isOwner);
+        const glassOpen = glassWhenExpanded && open;
 
         return (
           <Collapsible key={g.id} open={open} onOpenChange={(o) => setOpenId(o ? g.id : null)}>
             <div
               id={`goal-card-${g.id}`}
               className={cn(
-                "relative overflow-hidden rounded-2xl border border-white/28 bg-white/80 shadow-[var(--shadow-soft)]",
+                "relative overflow-hidden rounded-2xl border border-white/28 shadow-[var(--shadow-soft)] transition-[background-color,backdrop-filter,border-color] duration-300",
+                glassOpen ? "everest-goal-expanded-open" : "bg-white/80 backdrop-blur-xl",
                 g.type !== "organizacional" && "pl-0",
               )}
             >
@@ -157,7 +162,10 @@ export function GoalSmartTable({
               <CollapsibleContent>
                 <div
                   className={cn(
-                    "space-y-3 border-t border-border/60 bg-orange-50/30 px-4 py-4 text-sm",
+                    "space-y-3 border-t px-4 py-4 text-sm",
+                    glassOpen
+                      ? "border-border/40 bg-transparent"
+                      : "border-border/60 bg-orange-50/30",
                     g.type !== "organizacional" && "pl-5",
                   )}
                 >

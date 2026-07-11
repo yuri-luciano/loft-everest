@@ -8,9 +8,9 @@ import dawnAsset from "@/assets/everest-dawn.jpg.asset.json";
 
 const scenes: Record<string, { url: string; tint: [string, string]; position: string; scale?: number }> = {
   hero: { url: heroAsset.url, tint: ["rgba(253,126,73,0.22)", "rgba(29,177,145,0.16)"], position: "center 50%", scale: 1.0 },
-  basecamp: { url: basecampAsset.url, tint: ["rgba(29,177,145,0.22)", "rgba(80,140,220,0.18)"], position: "center 40%", scale: 1.3 },
-  twilight: { url: twilightAsset.url, tint: ["rgba(140,90,220,0.22)", "rgba(253,126,73,0.16)"], position: "center 45%", scale: 1.3 },
-  dawn: { url: dawnAsset.url, tint: ["rgba(253,126,73,0.28)", "rgba(29,177,145,0.14)"], position: "center 45%", scale: 1.3 },
+  basecamp: { url: basecampAsset.url, tint: ["rgba(29,177,145,0.22)", "rgba(80,140,220,0.18)"], position: "center 40%", scale: 1.0 },
+  twilight: { url: twilightAsset.url, tint: ["rgba(140,90,220,0.22)", "rgba(253,126,73,0.16)"], position: "center 45%", scale: 1.0 },
+  dawn: { url: dawnAsset.url, tint: ["rgba(253,126,73,0.28)", "rgba(29,177,145,0.14)"], position: "center 45%", scale: 1.0 },
 };
 
 export type EverestSceneKey = keyof typeof scenes;
@@ -63,7 +63,8 @@ export function EverestBackdrop({
   const target = useRef({ x: 0, y: 0 });
   const current = useRef({ x: 0, y: 0 });
 
-  const { url, tint, position, scale = 1.3 } = scenes[scene];
+  const { url, tint, position, scale = 1.0 } = scenes[scene];
+  const isHeroScene = scene === "hero";
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
@@ -109,16 +110,28 @@ export function EverestBackdrop({
   return (
     <div className={`pointer-events-none ${positionClass} inset-0 z-0 overflow-hidden bg-[#0b1728]`}>
       {/* Deep parallax photo — pre-scaled and oversized so panoramic movement never reveals edges */}
-      <div
-        ref={bgRef}
-        className="absolute -inset-[15%] will-change-transform"
-        style={{
-          backgroundImage: `url(${url})`,
-          backgroundSize: "cover",
-          backgroundPosition: position,
-          transform: `scale(${scale})`,
-        }}
-      />
+      <div ref={bgRef} className="absolute -inset-[15%] will-change-transform">
+        {isHeroScene ? (
+          <div
+            className="h-full w-full"
+            style={{
+              backgroundImage: `url(${url})`,
+              backgroundSize: "cover",
+              backgroundPosition: position,
+            }}
+          />
+        ) : (
+          <img
+            src={url}
+            alt=""
+            aria-hidden
+            draggable={false}
+            decoding="async"
+            className="h-full w-full object-cover"
+            style={{ objectPosition: position }}
+          />
+        )}
+      </div>
       {/* Chromatic mist layer */}
       <div
         ref={mistRef}

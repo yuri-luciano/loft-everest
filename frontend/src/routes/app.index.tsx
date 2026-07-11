@@ -10,6 +10,7 @@ import { NewGoalDialog } from "@/components/everest/NewGoalDialog";
 import { GoalSmartTable } from "@/components/everest/GoalSmartTable";
 import { SmartMethodologyCard } from "@/components/everest/SmartMethodologyCard";
 import { getSmartGaps, SmartGapsPanel, type SmartGap } from "@/components/everest/SmartGapsPanel";
+import { cn } from "@/lib/utils";
 import type { Goal } from "@/lib/everest/types";
 
 export const Route = createFileRoute("/app/")({
@@ -33,6 +34,8 @@ type InsightItem = {
   goalName: string;
   gaps?: SmartGap[];
 };
+
+const HOME_PANEL_COLLAPSED = "everest-panel-scroll h-[min(28rem,58vh)] overflow-y-auto pr-1";
 
 function Home() {
   const profile = useProfile();
@@ -101,14 +104,10 @@ function Home() {
     return items;
   }, [mine]);
 
-  const priority = useMemo(() => {
-    const base = [...mine].sort((a, b) => (a.smart?.score ?? 100) - (b.smart?.score ?? 100)).slice(0, 4);
-    if (openPriorityId && !base.some((g) => g.id === openPriorityId)) {
-      const extra = mine.find((g) => g.id === openPriorityId);
-      if (extra) return [extra, ...base].slice(0, 5);
-    }
-    return base;
-  }, [mine, openPriorityId]);
+  const priority = useMemo(
+    () => [...mine].sort((a, b) => (a.smart?.score ?? 100) - (b.smart?.score ?? 100)),
+    [mine],
+  );
 
   const upcoming = [...mine]
     .filter((g) => g.deadline)
@@ -122,9 +121,12 @@ function Home() {
   const openGoalFromInsight = (goalId: string) => {
     setOpenPriorityId(goalId);
     requestAnimationFrame(() => {
-      document.getElementById(`goal-card-${goalId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const card = document.getElementById(`goal-card-${goalId}`);
+      card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
   };
+
+  const priorityExpanded = Boolean(openPriorityId);
 
   return (
     <div>
@@ -161,12 +163,22 @@ function Home() {
         <StatCard label="Sem vínculo" value={noParent} icon={<AlertTriangle className="h-5 w-5" />} accent="muted" />
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-3">
+      <div
+        className={cn(
+          "mt-8 grid gap-6 lg:grid-cols-3",
+          priorityExpanded ? "lg:items-stretch" : "lg:items-start",
+        )}
+      >
         <PanelCard
-          className="lg:col-span-2"
+          className={cn(
+            "lg:col-span-2",
+            priorityExpanded && "everest-priority-panel-open bg-transparent",
+            priorityExpanded && "flex h-full flex-col",
+          )}
           accent="primary"
           title="Minhas metas prioritárias"
           action={<Link to="/app/goals" className="text-xs font-medium text-muted-foreground hover:text-foreground">Ver todas →</Link>}
+          contentClassName={priorityExpanded ? "min-h-0 overflow-visible" : undefined}
         >
           {priority.length === 0 ? (
             <EmptyState />
@@ -174,6 +186,7 @@ function Home() {
             <GoalSmartTable
               goals={priority}
               compact
+              glassWhenExpanded
               currentUserEmail={profile?.email}
               onEdit={setEditingGoal}
               openGoalId={openPriorityId}
@@ -183,12 +196,21 @@ function Home() {
           )}
         </PanelCard>
 
-        <PanelCard accent="warm" title="Sugestões inteligentes">
+        <PanelCard
+          className={cn(priorityExpanded && "flex h-full flex-col")}
+          accent="warm"
+          title="Sugestões inteligentes"
+          contentClassName={
+            priorityExpanded
+              ? "everest-panel-scroll min-h-0 flex-1 overflow-y-auto pr-1"
+              : HOME_PANEL_COLLAPSED
+          }
+        >
           {insights.length === 0 ? (
             <p className="text-sm text-muted-foreground">Tudo em ordem por aqui! 🎉</p>
           ) : (
             <ul className="space-y-3">
-              {insights.slice(0, 8).map((item, i) => (
+              {insights.map((item, i) => (
                 <li key={`${item.kind}-${item.goalId}-${i}`}>
                   <button
                     type="button"
@@ -279,12 +301,14 @@ function PanelCard({
   action,
   accent = "primary",
   className = "",
+  contentClassName = "",
   children,
 }: {
   title: string;
   action?: ReactNode;
   accent?: "primary" | "warm" | "muted" | "danger";
   className?: string;
+  contentClassName?: string;
   children: ReactNode;
 }) {
   const accents: Record<string, string> = {
@@ -295,19 +319,22 @@ function PanelCard({
   };
   return (
     <div
-      className={`group relative overflow-hidden rounded-2xl border border-white/28 bg-white/72 p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-white/35 hover:shadow-[var(--shadow-glow)] ${className}`}
+      className={cn(
+        "group relative flex flex-col overflow-hidden rounded-2xl border border-white/28 bg-white/72 p-6 shadow-[var(--shadow-soft)] backdrop-blur-xl transition-all duration-300 hover:border-white/35 hover:shadow-[var(--shadow-glow)]",
+        className,
+      )}
     >
       <div
-        className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full opacity-25 blur-2xl transition-opacity duration-300 group-hover:opacity-50"
+        className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full opacity-25 blur-2xl transition-opacity duration-300 group-hover:opacity-50"
         style={{ background: accents[accent] }}
       />
       <div className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent opacity-0 transition-all duration-700 group-hover:translate-x-full group-hover:opacity-100" />
 
-      <div className="relative mb-4 flex items-center justify-between gap-3">
+      <div className="relative mb-4 flex shrink-0 items-center justify-between gap-3">
         <h2 className="truncate text-lg font-bold tracking-tight">{title}</h2>
         {action && <div className="shrink-0">{action}</div>}
       </div>
-      <div className="relative">{children}</div>
+      <div className={`relative min-h-0 transition-[height] duration-300 ${contentClassName}`}>{children}</div>
     </div>
   );
 }

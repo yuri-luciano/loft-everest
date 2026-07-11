@@ -168,3 +168,37 @@
 .goal-clickable * {
   cursor: pointer !important;
 }
+
+/* Subtle scrollbars for paired home panels */
+.everest-panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.68 0.13 170 / 0.45) transparent;
+}
+
+.everest-panel-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.everest-panel-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: oklch(0.68 0.13 170 / 0.45);
+}
+
+.everest-panel-scroll::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.68 0.13 170 / 0.65);
+}
+
+/* Home: subtle glass only while a priority goal is expanded */
+.everest-priority-panel-open {
+  background-color: rgb(255 255 255 / 0.62);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Expanded goal shell — a bit more transparent than the closed card */
+.everest-goal-expanded-open {
+  background-color: rgb(255 255 255 / 0.58);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgb(255 255 255 / 0.4);
+}
